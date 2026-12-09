@@ -14,7 +14,7 @@ theme = 'payloadcraft'
   description = 'offensive security · red teaming · tooling — writeups, PoCs and benchmarks.'
   author = 'd0mi33'
   github = 'https://github.com/d0mi33'
-  footerNote = 'no trackers · no js · rss only'
+  footerNote = 'no trackers · no third-party js · rss only'
   docNo = 'FM-PC-26'
   motto = 'If it can’t be reproduced, it’s a story — not a writeup.'
 
