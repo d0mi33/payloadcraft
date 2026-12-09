@@ -1,0 +1,483 @@
+{{ define "main" }}
+{{/* "build the internet from zero" — beginner guide following the cs144 lab arc.
+     prose lives here; route, quizzes, glossary and lab list live in data/research/<dataset>.json.
+     simulators are mounted by assets/js/netstack.js into [data-sim] blocks. the page reads
+     fine without js: every sim has a <noscript> summary. */}}
+{{ $d := index hugo.Data.research .Params.dataset }}
+<article class="post post-wide zt ns">
+  {{ partial "research-head.html" . }}
+
+  <nav class="zt-route" aria-label="parts of this guide">
+    <div class="zt-route-h"><span>route map</span><span>{{ len $d.route }} parts · start at 01</span></div>
+    <ol>
+      {{ range $i, $r := $d.route }}
+        <li><a href="#{{ $r.id }}"><span class="n">{{ printf "%02d" (add $i 1) }}</span><span class="t">{{ $r.t }}</span><span class="s">{{ $r.s }}</span></a></li>
+      {{ end }}
+    </ol>
+  </nav>
+
+  <div class="ns-howto">
+    <span class="zt-k">how to read this</span>
+    <p>Every part has the same shape: <b>the idea</b> in plain English, <b>in real life</b> (where you meet it every day), a <b>simulator</b> you can break, what the <b>Stanford lab</b> has you build, an <b>attacker's view</b>, and a short <b>self-check</b>. If you can answer the self-check without opening it, move on.</p>
+  </div>
+
+  {{/* ============================ 01 ============================ */}}
+  <section class="zt-part" id="postcards">
+    <div class="zt-head"><span class="zt-no">01</span><span class="zt-label">the big idea</span><h2>The internet is postcards</h2></div>
+    <p class="zt-lede">The old telephone network worked like a private road: when you called someone, the network reserved a wire for you, end to end, for the whole call. Nobody else could use it, even while you were both silent.</p>
+    <p class="zt-lede">The internet does the opposite. It chops everything you send into small <b>packets</b>, like postcards. Each postcard has a "to" and a "from" address written on it, plus a small piece of your data. The network passes each postcard along on its own, from machine to machine, until it reaches the address. Millions of people's postcards share the same cables, filling every gap. That's why the internet is cheap and fast.</p>
+    <p class="zt-lede">The catch: the network makes <b>no promises</b>. Engineers call this <b>best effort</b>. A postcard can be lost when a router is too busy. It can arrive late, or before one you sent earlier. Very occasionally it arrives twice. The network doesn't tell anyone when this happens.</p>
+
+    <div class="ns-real">
+      <span class="zt-k">in real life</span>
+      <p>A 3 MB photo you send on WhatsApp leaves your phone as roughly <b>2,000 packets</b>, because most links carry at most about 1,500 bytes per packet. A 4K Netflix stream at 15 Mbit/s is about <b>1,250 packets every second</b>. Some of those are lost every minute, and you never notice. The rest of this guide is about why you never notice.</p>
+    </div>
+
+    <div class="ns-sim" data-sim="packetize">
+      <div class="ns-sim-h"><span>simulator · chop a message into packets</span><span>type anything, then send it through a bad network</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, this simulator splits your text into numbered packets and shows what arrives after the network loses and shuffles some of them.</p></noscript></div>
+    </div>
+
+    <p class="ns-p">Notice what the receiver gets: pieces missing, out of order, maybe a copy. If that went straight to your app, every download would be corrupt. So the internet splits the job. <b>The network in the middle stays simple</b> and only forwards postcards. <b>The computers at the ends do the clever part</b>: numbering, reordering, asking again for what got lost. This design choice is called the <b>end-to-end principle</b>, and it's the reason the internet could grow from four computers to billions without redesigning the middle.</p>
+
+    {{ partial "ns-quiz.html" (index $d.quiz "postcards") }}
+  </section>
+
+  {{/* ============================ 02 ============================ */}}
+  <section class="zt-part" id="layers">
+    <div class="zt-head"><span class="zt-no">02</span><span class="zt-label">layers</span><h2>Envelopes inside envelopes</h2></div>
+    <p class="zt-lede">Sending data needs several different jobs done, and the internet gives each job to a separate <b>layer</b>. Each layer puts your data in its own envelope and writes on the outside only what it needs. This is called <b>encapsulation</b>.</p>
+
+    <div class="ns-layers-table">
+      <div><span class="ns-ln">4</span><b>Application</b><span>What do you want? <i>"GET me the YouTube home page"</i>. HTTP, DNS, SMTP.</span></div>
+      <div><span class="ns-ln">3</span><b>Transport</b><span>Which program, and is every byte there in order? TCP (reliable) or UDP (fire and forget).</span></div>
+      <div><span class="ns-ln">2</span><b>Internet</b><span>Which computer on Earth? IP: source and destination address, plus a TTL counter.</span></div>
+      <div><span class="ns-ln">1</span><b>Link</b><span>Which box on this wire or Wi-Fi right now? Ethernet or Wi-Fi, using hardware (MAC) addresses.</span></div>
+    </div>
+
+    <p class="ns-p">Think of a letter to a colleague in a big company abroad. You write the letter (application). You put it in an envelope marked with their department (transport). The mailroom puts that in a box addressed to the company's building (internet). A courier carries the box one leg at a time: van to the airport, plane, another van (link). Each courier only reads the shipping label for their leg. Nobody but your colleague opens the inner envelope.</p>
+
+    <div class="ns-sim" data-sim="layers">
+      <div class="ns-sim-h"><span>simulator · watch one request get wrapped, carried and unwrapped</span><span>step through it</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, this steps through an HTTP request being wrapped in TCP, IP and Wi-Fi headers, rewritten at your home router, and unwrapped at the server.</p></noscript></div>
+    </div>
+
+    <div class="ns-real">
+      <span class="zt-k">in real life</span>
+      <p>A VPN is just one more envelope. Your whole IP packet gets encrypted and placed inside <i>another</i> IP packet addressed to the VPN server. Your café's Wi-Fi only sees the outer envelope. CS144's final lab does something similar: its tools send IP inside Ethernet inside UDP inside IP, so students can build a pretend network on top of the real one.</p>
+    </div>
+
+    {{ partial "ns-quiz.html" (index $d.quiz "layers") }}
+  </section>
+
+  {{/* ============================ 03 ============================ */}}
+  <section class="zt-part" id="addresses">
+    <div class="zt-head"><span class="zt-no">03</span><span class="zt-label">addresses</span><h2>Three kinds of address</h2></div>
+    <p class="zt-lede">Each layer has its own kind of address, because each answers a different question. People mix these three up constantly. Once they're clear, half of networking is clear.</p>
+
+    <div class="zt-terms ns-3">
+      <div class="zt-term"><span class="zt-k">MAC address · link layer</span><p><b>Like someone's name in a room.</b> 48 bits, set in your network card at the factory, written like <code>3c:22:fb:9a:41:07</code>. It only works on one local network: your router can shout "Dana!" across the room, but nobody in another city can.</p></div>
+      <div class="zt-term"><span class="zt-k">IP address · internet layer</span><p><b>Like a postal address.</b> 32 bits in IPv4, written as four numbers from 0 to 255, like <code>142.250.80.46</code>. It says where a computer sits in the global network, and routers use it to pass a packet toward it.</p></div>
+      <div class="zt-term"><span class="zt-k">port · transport layer</span><p><b>Like an apartment number.</b> 16 bits (0 to 65,535). It picks which program on that computer gets the data. Web servers listen on 443 (HTTPS), DNS on 53, SSH on 22.</p></div>
+    </div>
+
+    <p class="ns-p">A single TCP connection is identified by four values together: <b>your IP, your port, their IP, their port</b>. Open two browser tabs to the same site and you get two connections that differ only in your port number. That's how your computer keeps them apart.</p>
+
+    <div class="ns-sim" data-sim="ipbits">
+      <div class="ns-sim-h"><span>simulator · what an IP address really is</span><span>type any IPv4 address</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, this shows any IPv4 address as 32 bits and says whether it's private, public or special.</p></noscript></div>
+    </div>
+
+    <div class="ns-real">
+      <span class="zt-k">in real life</span>
+      <p>IPv4 has only about 4.3 billion addresses, fewer than the number of devices online. So your home router gets <b>one public address</b>, and every device inside gets a <b>private</b> one like <code>192.168.1.23</code>. On the way out, the router rewrites your private address and port to its public ones, and remembers the swap so it can route the reply back. That's <b>NAT</b>. It's why "what's my IP?" websites show a different number from your laptop's settings. IPv6 fixes the shortage with 128-bit addresses. See your own: <code>ip addr</code> (Linux) or <code>ifconfig</code> (macOS).</p>
+    </div>
+
+    <aside class="ns-atk">
+      <span class="zt-k">attacker's view</span>
+      <p>A <b>port scan</b> (for example with nmap) is knocking on every apartment door of a building to see who answers. Each open port is a program accepting connections from strangers, so it's attack surface. That's the first thing a pentest maps.</p>
+    </aside>
+
+    {{ partial "ns-quiz.html" (index $d.quiz "addresses") }}
+  </section>
+
+  {{/* ============================ 04 ============================ */}}
+  <section class="zt-part" id="byhand">
+    <div class="zt-head"><span class="zt-no">04</span><span class="zt-label">hands on</span><h2>Talk to a server by hand</h2></div>
+    <p class="zt-lede">Before building anything, CS144's first lab makes you do what your browser does, by typing it yourself. The surprise for most people: a web request is just <b>a few lines of plain text</b> sent over a TCP connection.</p>
+
+    <div class="ns-sim" data-sim="terminal">
+      <div class="ns-sim-h"><span>simulator · replay of a by-hand session</span><span>pick a session</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, this replays a telnet session that fetches a page by typing an HTTP request, and a netcat chat between two terminals.</p></noscript></div>
+    </div>
+
+    <p class="ns-p">Try it yourself. Install <code>telnet</code>, run the first line, then type the next three and press Enter twice:</p>
+<pre class="ns-pre"><code>telnet cs144.keithw.org http
+GET /hello HTTP/1.1
+Host: cs144.keithw.org
+Connection: close
+</code></pre>
+    <p class="ns-p"><code>telnet</code> opens a TCP connection and copies your keystrokes into it. <code>GET /hello</code> is the path part of the URL, <code>Host:</code> is the host part, and <code>Connection: close</code> tells the server you're done asking. The server answers with a status line, some headers, a blank line, then the page itself. <code>curl -v http://cs144.keithw.org/hello</code> sends the same thing and shows both sides.</p>
+
+    <div class="ns-real">
+      <span class="zt-k">in real life</span>
+      <p>Almost every real site now requires <b>HTTPS</b>. That's the same HTTP text, wrapped in TLS encryption, on top of the same TCP. To do it by hand: <code>openssl s_client -connect example.com:443 -quiet</code>, then type the same GET lines. You've just done what your browser does billions of times a day.</p>
+    </div>
+
+    <div class="ns-lab">
+      <span class="zt-k">in the stanford lab · checkpoint 0</span>
+      <p>Students write <code>webget</code>, a program that fetches a page using the operating system's TCP. The handout expects about eight lines of code. In checkpoint 3 they swap in <b>their own</b> TCP and run the same program again.</p>
+    </div>
+
+    {{ partial "ns-quiz.html" (index $d.quiz "byhand") }}
+  </section>
+
+  {{/* ============================ 05 ============================ */}}
+  <section class="zt-part" id="bytestream">
+    <div class="zt-head"><span class="zt-no">05</span><span class="zt-label">the promise</span><h2>The promise: a byte stream</h2></div>
+    <p class="zt-lede">Here's what TCP promises the application: <b>bytes come out the far end in exactly the order they went in, with nothing missing and nothing doubled.</b> Like a garden hose: what goes in first comes out first. This is called a <b>reliable byte stream</b>, and it's the abstraction nearly every app relies on.</p>
+    <p class="zt-lede">The hose has a <b>capacity</b>, a maximum number of bytes it can hold at once. If the reader at the far end is slow, the hose fills up, and the writer has to wait. Nobody had to design that pushback separately. It falls out of the limit, and it's called <b>flow control</b>.</p>
+
+    <div class="ns-sim" data-sim="bytestream">
+      <div class="ns-sim-h"><span>simulator · a byte stream with capacity 12</span><span>push, pop, close</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, this lets you push text into a 12-byte stream, pop it out, and close it.</p></noscript></div>
+    </div>
+
+    <div class="ns-real">
+      <span class="zt-k">in real life</span>
+      <p>The grey "buffered" bar on a YouTube video is bytes sitting in buffers like this one, waiting to be read by the player. When you download to a slow USB stick, the stick can't keep up, your computer's buffer fills, and the server ends up sending slower. You've just watched flow control reach across the planet.</p>
+    </div>
+
+    <div class="ns-lab">
+      <span class="zt-k">in the stanford lab · checkpoint 0</span>
+      <p>Students implement <code>ByteStream</code> in memory: a writer side (push, close) and a reader side (peek, pop), with a fixed capacity. It has to be quick, at least 0.1 Gbit/s. Later, TCP carries two of these between computers: one outbound and one inbound.</p>
+    </div>
+
+    {{ partial "ns-quiz.html" (index $d.quiz "bytestream") }}
+  </section>
+
+  {{/* ============================ 06 ============================ */}}
+  <section class="zt-part" id="reassembler">
+    <div class="zt-head"><span class="zt-no">06</span><span class="zt-label">reordering</span><h2>Putting pages back in order</h2></div>
+    <p class="zt-lede">The network delivers pieces in any order, some twice, some overlapping. The receiver needs a component that takes each piece, together with <b>the position of its first byte</b> in the stream, and writes the bytes into the stream in order. CS144 calls it the <b>reassembler</b>.</p>
+    <p class="zt-lede">Every byte that arrives falls into one of three cases:</p>
+    <ol class="ns-cases">
+      <li><span class="ns-dot ns-ok"></span><b>It's the next byte the stream needs.</b> Write it straight into the stream.</li>
+      <li><span class="ns-dot ns-hold"></span><b>It fits within capacity, but there's a gap before it.</b> Hold it until the gap fills.</li>
+      <li><span class="ns-dot ns-drop"></span><b>It's beyond the capacity limit.</b> Throw it away. The sender will send it again later.</li>
+    </ol>
+
+    <div class="ns-sim" data-sim="reassembler">
+      <div class="ns-sim-h"><span>simulator · deliver pieces in any order you like</span><span>capacity: 10 bytes ahead of the reader</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, you click substrings with their indexes in any order and watch which bytes are written, held or discarded.</p></noscript></div>
+    </div>
+
+    <div class="ns-real">
+      <span class="zt-k">in real life</span>
+      <p>On a train, your phone's connection drops packets constantly. The file you're downloading still arrives byte-perfect because a reassembler in your phone's operating system holds the early arrivals until the missing pieces come back.</p>
+    </div>
+
+    <div class="ns-lab">
+      <span class="zt-k">in the stanford lab · checkpoint 1</span>
+      <p><code>insert(first_index, data, is_last_substring)</code> and <code>count_bytes_pending()</code>. Overlapping pieces must be stored only once, and the reassembler only ever touches the <i>writer</i> side of the stream. The handout's estimate is about 50 to 60 lines of code.</p>
+    </div>
+
+    <aside class="ns-atk">
+      <span class="zt-k">attacker's view</span>
+      <p>Overlapping pieces are a classic way to fool security tools. If a firewall reassembles overlaps one way (first copy wins) and the target computer does it the other way (last copy wins), an attacker can show the firewall an innocent byte stream and the target a malicious one. Defense: tools that normalize traffic, or that reassemble exactly the way the protected host does.</p>
+    </aside>
+
+    {{ partial "ns-quiz.html" (index $d.quiz "reassembler") }}
+  </section>
+
+  {{/* ============================ 07 ============================ */}}
+  <section class="zt-part" id="seqno">
+    <div class="zt-head"><span class="zt-no">07</span><span class="zt-label">numbering</span><h2>Numbering every byte</h2></div>
+    <p class="zt-lede">To reassemble, the receiver needs each piece's position. TCP gives <b>every byte its own number</b>, called the <b>sequence number</b> or <b>seqno</b>, and each packet carries the number of its first byte. Two details make this trickier than counting from zero.</p>
+    <p class="zt-lede"><b>It's an odometer.</b> The seqno field is 32 bits, so it counts to 4,294,967,295 (2³² − 1) and rolls back to 0, like a car odometer. That's only 4 GiB, and at 100 Gbit/s it rolls over about every third of a second.</p>
+    <p class="zt-lede"><b>It starts somewhere random.</b> The first number of each connection is the <b>initial sequence number (ISN)</b>, chosen randomly. The opening <b>SYN</b> flag uses up that number, and the closing <b>FIN</b> uses one number too.</p>
+
+    <p class="ns-p">So every byte has three names. Here's the word <code>cat</code> when the SYN happened to land at 2³² − 2. This is the example from the CS144 handout:</p>
+    <div class="ns-table-wrap"><table class="ns-table">
+      <thead><tr><th></th><th>SYN</th><th>c</th><th>a</th><th>t</th><th>FIN</th></tr></thead>
+      <tbody>
+        <tr><th>seqno <small>on the wire · 32 bit · wraps</small></th><td>2³²−2</td><td>2³²−1</td><td>0</td><td>1</td><td>2</td></tr>
+        <tr><th>absolute seqno <small>64 bit · starts at 0</small></th><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td></tr>
+        <tr><th>stream index <small>what the app sees</small></th><td>–</td><td>0</td><td>1</td><td>2</td><td>–</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="ns-sim" data-sim="seqno">
+      <div class="ns-sim-h"><span>simulator · the odometer</span><span>wrap and unwrap</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, this converts between absolute positions and 32-bit wire seqnos for any ISN, and shows how unwrap uses a checkpoint to pick the right answer.</p></noscript></div>
+    </div>
+
+    <div class="ns-real">
+      <span class="zt-k">in real life</span>
+      <p>Because 4 GiB wraps so fast on modern links, real TCP adds a <b>timestamp</b> to each packet (RFC 7323), so a very old, delayed packet whose seqno happens to look valid can still be recognised and dropped.</p>
+    </div>
+
+    <div class="ns-lab">
+      <span class="zt-k">in the stanford lab · checkpoint 2</span>
+      <p>A small type, <code>Wrap32</code>, with <code>wrap(n, zero_point)</code> (absolute → seqno) and <code>unwrap(zero_point, checkpoint)</code> (seqno → the absolute number <i>closest to the checkpoint</i>). The handout expects one line for wrap and fewer than ten for unwrap.</p>
+    </div>
+
+    <aside class="ns-atk">
+      <span class="zt-k">attacker's view</span>
+      <p>If you can guess a connection's seqnos, you can inject your own bytes into it, or send a <b>RST</b> with a valid number and hang it up, without ever seeing the traffic. In 1994 Kevin Mitnick famously exploited predictable ISNs. Today ISNs are randomized (RFC 6528), which makes blind guessing impractical.</p>
+    </aside>
+
+    {{ partial "ns-quiz.html" (index $d.quiz "seqno") }}
+  </section>
+
+  {{/* ============================ 08 ============================ */}}
+  <section class="zt-part" id="handshake">
+    <div class="zt-head"><span class="zt-no">08</span><span class="zt-label">connections</span><h2>Hello and goodbye</h2></div>
+    <p class="zt-lede">Before any data moves, both sides must learn each other's random ISN. That's the famous <b>three-way handshake</b>:</p>
+    <ol class="ns-steps">
+      <li><b>SYN</b>: the client says "let's talk, my numbers start at <i>x</i>".</li>
+      <li><b>SYN + ACK</b>: the server says "got it, I expect <i>x + 1</i> next, and my numbers start at <i>y</i>".</li>
+      <li><b>ACK</b>: the client says "got it, I expect <i>y + 1</i> next". Data can flow both ways now.</li>
+    </ol>
+    <p class="zt-lede">TCP is really <b>two independent byte streams</b>, one in each direction. Each side closes its own stream by sending a <b>FIN</b> when it has nothing more to say. One side can finish while still listening to the other.</p>
+
+    <div class="ns-sim" data-sim="handshake">
+      <div class="ns-sim-h"><span>simulator · a whole TCP conversation</span><span>step through it · numbers are real arithmetic</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, this steps through SYN, SYN-ACK, ACK, a short exchange of data and both FINs, showing the seqno and ackno on every segment.</p></noscript></div>
+    </div>
+
+    <div class="ns-real">
+      <span class="zt-k">in real life</span>
+      <p>Every new HTTPS connection pays a <b>round trip for the TCP handshake</b>, then another for the TLS 1.3 handshake, before the first byte of the page. To a server 100 ms away that's 200 ms of pure waiting. That cost is why <b>HTTP/3</b> runs over <b>QUIC</b>, which combines the transport and encryption handshakes into one round trip.</p>
+    </div>
+
+    <aside class="ns-atk">
+      <span class="zt-k">attacker's view</span>
+      <p>A <b>SYN flood</b> sends huge numbers of SYNs from fake addresses. The server sets aside memory for each half-open connection and runs out. The defense is <b>SYN cookies</b>: the server stores nothing and encodes the connection details into its own ISN instead. Only a client that really completes the handshake can echo them back.</p>
+    </aside>
+
+    {{ partial "ns-quiz.html" (index $d.quiz "handshake") }}
+  </section>
+
+  {{/* ============================ 09 ============================ */}}
+  <section class="zt-part" id="receiver">
+    <div class="zt-head"><span class="zt-no">09</span><span class="zt-label">the receiver</span><h2>"Got it, send more"</h2></div>
+    <p class="zt-lede">After every segment, the receiver tells the sender two numbers:</p>
+    <ol class="ns-steps">
+      <li><b>Ackno</b>: the next seqno I need. It means "I have everything before this." It's the window's <b>left edge</b>.</li>
+      <li><b>Window size</b>: how many more bytes I have room for from there. Ackno + window is the <b>right edge</b>.</li>
+    </ol>
+    <p class="zt-lede">The sender may only send bytes between those edges. If the app on the receiving side reads slowly, the window shrinks. At zero, the sender must stop. This is flow control from part 05, now working across the network.</p>
+
+    <div class="ns-sim" data-sim="window">
+      <div class="ns-sim-h"><span>simulator · a slow reader closes the window</span><span>change how fast the app reads</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, a sender fills a 16-byte receive buffer while you set how fast the receiving app reads. Watch the advertised window shrink to zero and reopen.</p></noscript></div>
+    </div>
+
+    <div class="ns-real">
+      <span class="zt-k">in real life</span>
+      <p>The window field in the TCP header is 16 bits, so at most 65,535 bytes. That was plenty in 1981. Modern TCP negotiates a <b>window scale</b> in the handshake (RFC 7323) that multiplies it by up to 2¹⁴, about 1 GiB, so a single download can fill a fast, long-distance link.</p>
+    </div>
+
+    <div class="ns-lab">
+      <span class="zt-k">in the stanford lab · checkpoint 2</span>
+      <p>The <code>TCPReceiver</code> takes segments, records the ISN from the SYN, unwraps each seqno into a stream index, hands the data to the reassembler, and reports the ackno and window back. It's mostly glue around parts 05 to 07.</p>
+    </div>
+
+    {{ partial "ns-quiz.html" (index $d.quiz "receiver") }}
+  </section>
+
+  {{/* ============================ 10 ============================ */}}
+  <section class="zt-part" id="sender">
+    <div class="zt-head"><span class="zt-no">10</span><span class="zt-label">the sender</span><h2>Resend what got lost</h2></div>
+    <p class="zt-lede">The sender's job: read from the outgoing stream, cut it into segments, send as many as the window allows, and <b>keep a copy of each until it's acknowledged</b>. But a lost packet produces silence, not an error message. So how does the sender notice? With a <b>timer</b>.</p>
+    <ol class="ns-steps">
+      <li>When data is sent and no timer is running, start one. It goes off after the <b>retransmission timeout (RTO)</b>.</li>
+      <li>If it goes off, resend the <b>oldest</b> unacknowledged segment, <b>double the RTO</b>, and restart the timer.</li>
+      <li>When an ack covers new data, reset the RTO to its starting value and restart the timer, or stop it if nothing is left in flight.</li>
+    </ol>
+    <p class="zt-lede">Doubling is called <b>exponential backoff</b>. If retries keep failing, the network is probably overloaded, and hammering it makes things worse for everyone.</p>
+
+    <div class="ns-sim" data-sim="sender">
+      <div class="ns-sim-h"><span>simulator · the whole of TCP in one picture</span><span>turn up the loss and watch it still arrive</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, a message is sent as 3-byte segments through a network that loses, reorders and duplicates them, with acks and a doubling retransmission timer.</p></noscript></div>
+    </div>
+
+    <div class="ns-real">
+      <span class="zt-k">in real life</span>
+      <p>On bad hotel Wi-Fi, a page stalls, springs back, then stalls for longer. That's exponential backoff. The TCP standard (RFC 6298) starts the RTO at 1 second and then tunes it from measured round trips. Linux never lets it go below 200 ms.</p>
+    </div>
+
+    <div class="ns-lab">
+      <span class="zt-k">in the stanford lab · checkpoint 3</span>
+      <p><code>push</code> fills the window, <code>receive</code> processes acks, and <code>tick(ms_since_last_tick)</code> is the sender's <i>only</i> clock. Two subtle rules: if the window is 0, act as if it's 1 so a probe gets through. And a "full" window is not the same as a "zero" window. When it passes, students connect their TCP to Linux's real TCP and chat across it.</p>
+    </div>
+
+    {{ partial "ns-quiz.html" (index $d.quiz "sender") }}
+  </section>
+
+  {{/* ============================ 11 ============================ */}}
+  <section class="zt-part" id="measure">
+    <div class="zt-head"><span class="zt-no">11</span><span class="zt-label">physics</span><h2>Measuring the real thing</h2></div>
+    <p class="zt-lede"><code>ping</code> sends a tiny "echo request" and times the reply. That time is the <b>round-trip time (RTT)</b>. It has a floor set by physics: light in optical fiber travels at about <b>200,000 km per second</b>, two-thirds of its speed in a vacuum. That's 1 ms for every 100 km there and back. Nothing makes it faster.</p>
+
+    <div class="ns-sim" data-sim="rtt">
+      <div class="ns-sim-h"><span>simulator · how far is far?</span><span>pick a route</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, this computes the fastest possible RTT over fiber for routes from across town to a geostationary satellite.</p></noscript></div>
+    </div>
+
+    <p class="ns-p">Two words get mixed up all the time. <b>Bandwidth</b> is how wide the pipe is: how many bytes per second. <b>Latency</b> is how long the pipe is: how long one byte takes. A faster plan widens the pipe. It can't shorten it. For gaming and video calls, latency matters most. For downloads, bandwidth does.</p>
+
+    <div class="ns-lab">
+      <span class="zt-k">in the stanford lab · checkpoint 4</span>
+      <p>Students ping a far-away host every 0.2 s for an hour, which is about 18,000 pings. Then they graph the delivery rate, the longest runs of successes and losses, whether losses come in bursts, and how RTT changes over time. Try it yourself: <code>ping -D -n -i 0.2 example.com | tee data.txt</code>. Missing replies show up as gaps in the <code>icmp_seq</code> numbers.</p>
+    </div>
+
+    {{ partial "ns-quiz.html" (index $d.quiz "measure") }}
+  </section>
+
+  {{/* ============================ 12 ============================ */}}
+  <section class="zt-part" id="congestion">
+    <div class="zt-head"><span class="zt-no">12</span><span class="zt-label">fairness</span><h2>Sharing the road</h2></div>
+    <p class="zt-lede">Flow control (part 09) protects the <b>receiver</b>. But what protects the <b>network</b>? If every sender blasts as fast as its receiver allows, router queues overflow, packets drop, everyone resends, and things get worse. In October 1986 this really happened: throughput between Lawrence Berkeley Laboratory and UC Berkeley, a few hundred meters apart, collapsed from 32,000 bits per second to 40. That was <b>congestion collapse</b>.</p>
+    <p class="zt-lede">The fix (Van Jacobson, 1988) is a rule every TCP follows by itself, with no central control: <b>speed up slowly; when a packet is lost, cut your speed in half.</b> It's called additive increase, multiplicative decrease (AIMD). When two senders share a link, this simple rule pushes them toward an equal split, whatever speeds they started at.</p>
+
+    <div class="ns-sim" data-sim="aimd">
+      <div class="ns-sim-h"><span>simulator · two downloads share one link</span><span>watch them become fair</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, two flows share a 100-unit link using additive increase and multiplicative decrease, and converge to a fair share.</p></noscript></div>
+    </div>
+
+    <div class="ns-real">
+      <span class="zt-k">in real life</span>
+      <p>Your video call stutters the moment someone in the house starts a big download. The download keeps growing until your router's queue is full, and now every call packet waits behind it. This is <b>bufferbloat</b>: nothing is lost, just late, and for a live call late is as bad as lost. Routers with smart queue management (like fq_codel) fix it. Modern TCP variants such as CUBIC and BBR grow and back off in cleverer ways, but they share this goal.</p>
+    </div>
+
+    <p class="ns-note">CS144 covers this in lectures (weeks 5 and 9) rather than in a lab. This part is explained from the course's recommended textbooks.</p>
+
+    {{ partial "ns-quiz.html" (index $d.quiz "congestion") }}
+  </section>
+
+  {{/* ============================ 13 ============================ */}}
+  <section class="zt-part" id="arp">
+    <div class="zt-head"><span class="zt-no">13</span><span class="zt-label">down to the wire</span><h2>Who has this address?</h2></div>
+    <p class="zt-lede">Your laptop wants to send a packet to the internet. Its routing table says "give it to the router at <code>192.168.1.1</code>". But Wi-Fi and Ethernet hardware don't understand IP addresses, only MAC addresses (part 03). So the laptop has to find out the router's MAC first.</p>
+    <p class="zt-lede">It shouts to the whole local network, a <b>broadcast</b>: <i>"Who has 192.168.1.1? Tell 192.168.1.23."</i> Every device hears it. Only the router answers: <i>"192.168.1.1 is at 3c:22:fb:…"</i>. The laptop remembers this for a short while in its <b>ARP cache</b>, then sends the packet. This is the <b>Address Resolution Protocol</b>.</p>
+
+    <div class="ns-sim" data-sim="arp">
+      <div class="ns-sim-h"><span>simulator · a home network</span><span>send to a device, then let time pass</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, you send datagrams on a small home network and watch ARP requests, replies, the 30-second cache and the 5-second request throttle.</p></noscript></div>
+    </div>
+
+    <div class="ns-real">
+      <span class="zt-k">in real life</span>
+      <p>See your own ARP cache with <code>ip neigh</code> (Linux) or <code>arp -a</code> (macOS and Windows). Every device your computer has talked to on this network recently is listed, IP next to MAC.</p>
+    </div>
+
+    <div class="ns-lab">
+      <span class="zt-k">in the stanford lab · checkpoint 5</span>
+      <p>The <code>NetworkInterface</code> has three methods. <code>send_datagram</code>: if the MAC is known, send the frame; if not, broadcast an ARP request and <b>queue</b> the datagram. Never send a second request for the same IP within <b>5 seconds</b>. <code>recv_frame</code>: learn the sender's mapping from every ARP request <i>and</i> reply, keep it for <b>30 seconds</b>, and answer requests for your own IP. <code>tick</code>: forget expired mappings.</p>
+    </div>
+
+    <aside class="ns-atk">
+      <span class="zt-k">attacker's view</span>
+      <p>ARP has no authentication. Anyone can answer, or send an answer nobody asked for, which caches happily learn from. On shared Wi-Fi, an attacker announces "192.168.1.1 is at <i>my</i> MAC". Victims now send all their internet traffic through the attacker. This is <b>ARP spoofing</b>, the classic man-in-the-middle. Defenses: switches with Dynamic ARP Inspection, client isolation on Wi-Fi, and, most of all, HTTPS, so the intercepted traffic is unreadable.</p>
+    </aside>
+
+    {{ partial "ns-quiz.html" (index $d.quiz "arp") }}
+  </section>
+
+  {{/* ============================ 14 ============================ */}}
+  <section class="zt-part" id="router">
+    <div class="zt-head"><span class="zt-no">14</span><span class="zt-label">forwarding</span><h2>The router is a lookup table</h2></div>
+    <p class="zt-lede">A router doesn't know where your packet is going, and doesn't need to. It has a table of <b>routes</b>. Each route says "addresses starting with these bits go out this interface, to this next hop". For every packet it does three things:</p>
+    <ol class="ns-steps">
+      <li><b>Match.</b> Find every route whose prefix matches the destination's first bits. <code>10.0.0.0/8</code> means "the first 8 bits are 00001010".</li>
+      <li><b>Pick the most specific.</b> The longest matching prefix wins. <code>0.0.0.0/0</code> matches everything, so it's the default route, used only when nothing better matches.</li>
+      <li><b>Decrement TTL.</b> If it reaches 0, drop the packet. Otherwise send it on.</li>
+    </ol>
+
+    <div class="ns-sim" data-sim="router">
+      <div class="ns-sim-h"><span>simulator · route a packet</span><span>type a destination · the table is from the CS144 handout</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, this applies longest-prefix match and TTL to any destination address you type.</p></noscript></div>
+    </div>
+
+    <div class="ns-sim" data-sim="traceroute">
+      <div class="ns-sim-h"><span>simulator · how traceroute uses TTL</span><span>send probes with TTL 1, 2, 3…</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, this shows traceroute sending probes whose TTL runs out one hop further each time, revealing each router on the path.</p></noscript></div>
+    </div>
+
+    <div class="ns-real">
+      <span class="zt-k">in real life</span>
+      <p>Your home router has about two routes: "my home network" and "everything else, to my ISP". A router at the core of the internet has no default route. It holds the full global table, which is around a million IPv4 prefixes, learned from other networks through <b>BGP</b>, and does this lookup in hardware for billions of packets a second.</p>
+    </div>
+
+    <aside class="ns-atk">
+      <span class="zt-k">attacker's view</span>
+      <p>Longest-prefix match was the weapon in a famous outage. In February 2008, Pakistan Telecom tried to block YouTube inside Pakistan by announcing a route to a more specific slice (<code>/24</code>) of YouTube's addresses. The announcement leaked to the rest of the world, and because more specific always wins, much of the internet sent YouTube's traffic to Pakistan for about two hours. This is a <b>BGP hijack</b>. RPKI, which cryptographically checks who may announce which prefixes, is the modern defense.</p>
+    </aside>
+
+    <div class="ns-lab">
+      <span class="zt-k">in the stanford lab · checkpoint 6</span>
+      <p><code>add_route(route_prefix, prefix_length, next_hop, interface_num)</code> and <code>route()</code>. No route means drop. TTL at zero means drop. The router reuses the network interface from checkpoint 5 on every port.</p>
+    </div>
+
+    {{ partial "ns-quiz.html" (index $d.quiz "router") }}
+  </section>
+
+  {{/* ============================ 15 ============================ */}}
+  <section class="zt-part" id="journey">
+    <div class="zt-head"><span class="zt-no">15</span><span class="zt-label">all together</span><h2>One request, end to end</h2></div>
+    <p class="zt-lede">You've now met every piece. Here's one request from your laptop to a web server and back, using all of them. Step through it, and at each step, name the part of this guide that explains it.</p>
+
+    <div class="ns-sim" data-sim="journey">
+      <div class="ns-sim-h"><span>simulator · one request, every layer, every hop</span><span>step through it</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, this walks a request from a laptop through Wi-Fi, ARP, the home router and NAT, the ISP and backbone routers, to the server and back.</p></noscript></div>
+    </div>
+
+    <div class="ns-real">
+      <span class="zt-k">where it started</span>
+      <p>On 29 October 1969, a student at UCLA tried to log in to a computer at the Stanford Research Institute over the brand-new ARPANET. He typed <b>L</b>, then <b>O</b>, and the system crashed. "LO" was the first message ever sent over the network that became the internet. CS144's final lab has students recreate that link, UCLA to Stanford, through a router they wrote, using their own TCP. Then they join everyone's stacks into one class-wide internet.</p>
+    </div>
+
+    {{ partial "ns-quiz.html" (index $d.quiz "journey") }}
+  </section>
+
+  {{/* ============================ 16 ============================ */}}
+  <section class="zt-part" id="recap">
+    <div class="zt-head"><span class="zt-no">16</span><span class="zt-label">recap</span><h2>What you now know</h2></div>
+    <div class="zt-recap">
+      <span class="zt-k">the internet in ten sentences</span>
+      <ol>
+        <li>Everything travels as small, self-addressed packets, and the network promises nothing about them.</li>
+        <li>Layers wrap data in envelopes: link (this wire), IP (which computer), TCP (which program, in order), application (what you want).</li>
+        <li>A MAC address works in one room, an IP address works on the whole planet, and a port picks the program.</li>
+        <li>TCP's promise to apps is a reliable, in-order byte stream with a fixed capacity, so slow readers push back.</li>
+        <li>A reassembler writes the next bytes, holds early ones, and drops anything beyond capacity.</li>
+        <li>Every byte has a 32-bit seqno that starts at a random ISN and wraps around. SYN and FIN each use one number.</li>
+        <li>The receiver answers with an ackno (what I need next) and a window (how much room I have).</li>
+        <li>The sender keeps copies, resends the oldest on timeout, and doubles the timeout each time.</li>
+        <li>ARP turns a next-hop IP into a MAC address by asking the whole local network.</li>
+        <li>Routers pick the longest matching prefix, decrement TTL, and know nothing else about your packet.</li>
+      </ol>
+    </div>
+
+    <h3 class="ns-h3">Do the real labs</h3>
+    <p class="ns-p">Everything here is a map. Building it is how it sticks for good. CS144's lab handouts and starter code are public at <a href="https://cs144.github.io/">cs144.github.io</a>. You'll need comfortable C++ and a Linux machine or VM. The handout calls checkpoints 0 and 1 a good gauge of whether you're ready. Please do them yourself: the course's honor code forbids sharing or copying solutions, and the learning is in the struggle.</p>
+    <ol class="ns-labs">
+      {{ range $d.labs }}<li><span class="n">{{ .n }}</span><b>{{ .t }}</b><span>{{ .b }}</span></li>{{ end }}
+    </ol>
+
+    <h3 class="ns-h3">Glossary</h3>
+    <dl class="zt-gloss">
+      {{ range $d.glossary }}<div><dt>{{ .t }}</dt><dd>{{ .d }}</dd></div>{{ end }}
+    </dl>
+
+    <p class="zt-source">Sources: Stanford CS144, Fall 2026: course page and lab checkpoint handouts 0–7 (<a href="https://cs144.github.io/">cs144.github.io</a>, lecturer Keith Winstein). The lab numbers and interfaces above come from those handouts. Lecture topics (congestion control, buffers) are explained from the course's recommended readings: Kurose &amp; Ross, <i>Computer Networking: A Top-Down Approach</i>; Peterson &amp; Davie, <i>Computer Networks: A Systems Approach</i> (<a href="https://book.systemsapproach.org/">free online</a>); Saltzer &amp; Kaashoek, <i>Principles of Computer System Design</i>. Standards: RFC 9293 (TCP), RFC 6298 (retransmission timer), RFC 7323 (window scale, timestamps), RFC 6528 (ISN randomization), RFC 826 (ARP). This guide is an independent explainer, not affiliated with Stanford. It contains no lab solutions.</p>
+  </section>
+
+  {{ partial "research-foot.html" . }}
+</article>
+
+{{ $js := resources.Get "js/netstack.js" | minify | fingerprint }}
+<script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
+{{ end }}

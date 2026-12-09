@@ -1,0 +1,117 @@
+{
+  "route": [
+    { "id": "postcards", "t": "The internet is postcards", "s": "Why data is chopped into packets" },
+    { "id": "layers", "t": "Envelopes inside envelopes", "s": "Layers and encapsulation" },
+    { "id": "addresses", "t": "Three kinds of address", "s": "MAC, IP and port" },
+    { "id": "byhand", "t": "Talk to a server by hand", "s": "What a web request really is" },
+    { "id": "bytestream", "t": "The promise: a byte stream", "s": "Checkpoint 0 · the pipe" },
+    { "id": "reassembler", "t": "Putting pages back in order", "s": "Checkpoint 1 · the reassembler" },
+    { "id": "seqno", "t": "Numbering every byte", "s": "Checkpoint 2 · the odometer" },
+    { "id": "handshake", "t": "Hello and goodbye", "s": "SYN, FIN and the handshake" },
+    { "id": "receiver", "t": "\"Got it, send more\"", "s": "Checkpoint 2 · ackno and window" },
+    { "id": "sender", "t": "Resend what got lost", "s": "Checkpoint 3 · timers and retries" },
+    { "id": "measure", "t": "Measuring the real thing", "s": "Checkpoint 4 · RTT, loss, physics" },
+    { "id": "congestion", "t": "Sharing the road", "s": "Congestion control" },
+    { "id": "arp", "t": "Who has this address?", "s": "Checkpoint 5 · Ethernet and ARP" },
+    { "id": "router", "t": "The router is a lookup table", "s": "Checkpoint 6 · forwarding and TTL" },
+    { "id": "journey", "t": "One request, end to end", "s": "Checkpoint 7 · it all together" },
+    { "id": "recap", "t": "Recap and next steps", "s": "Glossary, labs, sources" }
+  ],
+
+  "quiz": {
+    "postcards": [
+      { "q": "Why doesn't the internet reserve a wire for your video call, the way old phone networks did?", "a": "Because most of the time a reserved wire sits idle. Chopping data into packets lets millions of people share the same cables, filling every gap. The price is that packets can be lost, delayed or shuffled, and somebody has to fix that." },
+      { "q": "A 3 MB photo travels as roughly how many packets?", "a": "About 2,000. Most links carry at most about 1,500 bytes per packet, so 3,000,000 ÷ 1,500 ≈ 2,000 separate packets, each with its own copy of the addresses." }
+    ],
+    "layers": [
+      { "q": "Your packet passes through 15 routers on the way to YouTube. How many of them read the TCP header?", "a": "None, in principle. Routers open the link-layer and IP envelopes only. TCP is between the two endpoints. (Firewalls and NAT boxes do peek, which is why changing TCP is so hard in practice.)" },
+      { "q": "Which layer's envelope is thrown away and rewritten at every hop?", "a": "The link layer (Ethernet or Wi-Fi). Each hop is a new local network with new hardware addresses. The IP envelope survives the whole trip, apart from TTL going down by one at each router." }
+    ],
+    "addresses": [
+      { "q": "Your laptop says its IP is 192.168.1.23. A website says your IP is 81.2.69.160. Which is right?", "a": "Both. 192.168.x.x is a private address that only means something inside your home. Your router rewrites it to its one public address on the way out (that's NAT) and keeps a table to route replies back to you." },
+      { "q": "You have Spotify and a browser open. A packet arrives. How does your laptop know which app gets it?", "a": "The port number in the TCP or UDP header. The OS keeps a table that maps local address + port to the program that owns that connection." }
+    ],
+    "byhand": [
+      { "q": "Why do we send the line Connection: close?", "a": "It tells the server we're done asking, so it can close its side of the stream after replying. Without it the server keeps the connection open, waiting for another request, and telnet just sits there." },
+      { "q": "What's missing if you try this by hand against most real sites today?", "a": "Encryption. Almost every site now requires HTTPS, which wraps the same HTTP text in TLS on top of TCP. openssl s_client -connect host:443 does the handshake and then lets you type the same GET." }
+    ],
+    "bytestream": [
+      { "q": "The writer tries to push 20 bytes into a stream with 6 bytes of room. What happens?", "a": "Only 6 bytes are accepted. The writer has to wait for the reader to pop some before it can push more. That pushback is flow control in miniature." },
+      { "q": "What's the difference between a stream being closed and being finished?", "a": "Closed means the writer has said it won't write any more. Finished means it's closed and the reader has also drained every byte. A reader can still be busy with data after the writer is long gone." }
+    ],
+    "reassembler": [
+      { "q": "Bytes 5 to 9 arrive but bytes 0 to 4 haven't yet. Why not hand 5 to 9 to the application now?", "a": "Because the promise is an in-order stream. The application would read garbage if a later chunk jumped the queue. They wait in the reassembler until the gap fills." },
+      { "q": "A piece arrives that lies past the capacity limit. Why throw it away instead of storing it?", "a": "Memory has to be bounded no matter what the network does. The sender will resend those bytes later when there's room. Storing them would let a misbehaving sender eat unlimited memory." }
+    ],
+    "seqno": [
+      { "q": "Why don't sequence numbers start at 0?", "a": "Two reasons. An old, delayed packet from a previous connection might carry numbers that look valid in a new one. And an attacker who can guess the numbers can inject data or reset the connection. A random ISN fixes both." },
+      { "q": "Why does unwrap need a checkpoint?", "a": "A 32-bit seqno repeats every 4 GiB, so seqno 17 could mean absolute byte 17, or 2³²+17, or 2·2³²+17 and so on. The checkpoint (roughly where the stream already is) picks the closest one." }
+    ],
+    "handshake": [
+      { "q": "Why does a SYN take up one sequence number even though it carries no data?", "a": "So that it can be acknowledged and retransmitted like data. If the SYN is lost, the sender needs some ack to tell it that the SYN arrived. Giving it a number makes that work with the same machinery." },
+      { "q": "Why does loading a page from the other side of the world feel slow even on fast internet?", "a": "Every new connection costs at least one round trip for the TCP handshake, more for TLS, before the first byte of the page. Bandwidth doesn't help with round trips; only distance and fewer handshakes do. That's the motivation behind QUIC (HTTP/3)." }
+    ],
+    "receiver": [
+      { "q": "The receiver advertises a window of 0. What has gone wrong?", "a": "Nothing is broken. The receiving application isn't reading fast enough, so the buffer is full. The sender must stop until the window opens again." },
+      { "q": "If the window is 0, how does the sender find out when it reopens?", "a": "It keeps sending a tiny probe (in the lab: pretend the window is 1 and send one byte). The receiver's reply to that probe carries the new window size." }
+    ],
+    "sender": [
+      { "q": "Why double the retransmission timeout each time it fires, instead of retrying at the same pace?", "a": "Repeated timeouts usually mean the network is overloaded or broken. Retrying faster would pile more traffic onto a congested path. Backing off exponentially lets the network recover. That's why a page on bad Wi-Fi stalls for longer and longer before it springs back." },
+      { "q": "When does the RTO go back to its starting value?", "a": "As soon as an acknowledgment arrives that covers new data. Progress proves the path works again." }
+    ],
+    "measure": [
+      { "q": "London to New York is about 5,570 km. What's the fastest possible ping through fiber?", "a": "Light in glass travels at about 200,000 km/s. There and back is 11,140 km, which takes about 56 ms. Real pings are closer to 70 ms because cables don't run in straight lines and routers add a little delay." },
+      { "q": "Why can't a faster internet plan fix a high ping to a far-away server?", "a": "Bandwidth is how wide the pipe is. Ping is how long the pipe is. No plan makes light go faster." }
+    ],
+    "congestion": [
+      { "q": "Why halve the sending rate on loss but grow it by only a little each round trip?", "a": "Cut hard and recover gently. This rule (additive increase, multiplicative decrease) is what makes two flows sharing a link drift toward an equal split, whatever speeds they started at." },
+      { "q": "Your video call stutters when someone in the house starts a big download. Why?", "a": "The download fills the router's queue. Every one of your call's packets now waits behind it. Packets aren't lost, just late, and for a live call late is as bad as lost. This is called bufferbloat." }
+    ],
+    "arp": [
+      { "q": "Why can't your laptop send straight to the router's IP address?", "a": "The Wi-Fi or Ethernet hardware only understands hardware (MAC) addresses. ARP is how the laptop asks the room, \"who has 192.168.1.1?\" and learns the MAC to put on the frame." },
+      { "q": "Why forget ARP answers after 30 seconds?", "a": "Devices come and go and addresses get reassigned. A short memory means a stale answer can't misdirect traffic for long. It's soft state: cheap to relearn, harmless to forget." }
+    ],
+    "router": [
+      { "q": "A packet for 10.1.2.3 matches both 10.0.0.0/8 and 10.1.0.0/16. Which route wins?", "a": "10.1.0.0/16. It pins down 16 bits instead of 8, so it describes a smaller, more specific network. That's longest-prefix match." },
+      { "q": "What would happen without TTL?", "a": "A routing mistake that sends packets in a loop would trap them forever, each loop adding more traffic, until the links melted down. TTL guarantees every packet eventually dies." }
+    ],
+    "journey": [
+      { "q": "Which numbers in a packet change on its way from your laptop to the server?", "a": "The link-layer addresses change at every hop, TTL drops by one at every router, and (with NAT at home) the source IP and port are rewritten once. The TCP sequence numbers and your data don't change." }
+    ]
+  },
+
+  "glossary": [
+    { "t": "Packet / datagram", "d": "A small, self-addressed chunk of data. The network delivers each one independently, on a best-effort basis." },
+    { "t": "Best effort", "d": "The network tries, but promises nothing: packets may be lost, duplicated, delayed or reordered." },
+    { "t": "Encapsulation", "d": "Wrapping one layer's message inside the next layer's envelope, each adding its own header." },
+    { "t": "MAC address", "d": "48-bit hardware address, meaningful only on one local network (one Wi-Fi, one Ethernet segment)." },
+    { "t": "IP address", "d": "32-bit (IPv4) address that identifies a computer's network location anywhere on the internet." },
+    { "t": "Port", "d": "16-bit number that picks which program on a computer gets the data. 443 = HTTPS, 53 = DNS." },
+    { "t": "Byte stream", "d": "TCP's promise to the app: bytes come out in the exact order they went in, with nothing missing." },
+    { "t": "Reassembler", "d": "Takes out-of-order, overlapping pieces and writes them into the stream in order." },
+    { "t": "Seqno", "d": "32-bit, wrapping sequence number on the wire. Starts at a random ISN." },
+    { "t": "ISN", "d": "Initial sequence number: the random starting point for a connection's seqnos. The SYN carries it." },
+    { "t": "SYN / FIN / RST", "d": "Flags meaning \"let's start\", \"I'm done sending\" and \"something's wrong, abort\"." },
+    { "t": "Ackno", "d": "The next sequence number the receiver needs. Everything before it has arrived." },
+    { "t": "Window", "d": "How many more bytes the receiver has room for, counted from the ackno." },
+    { "t": "RTT", "d": "Round-trip time: there and back for one packet." },
+    { "t": "RTO", "d": "Retransmission timeout: how long the sender waits for an ack before resending. Doubles on each expiry." },
+    { "t": "Congestion control", "d": "Senders slowing down when the network, rather than the receiver, is overloaded." },
+    { "t": "ARP", "d": "Address Resolution Protocol: asks the local network which MAC address owns an IP address." },
+    { "t": "Prefix (/n)", "d": "The first n bits of an address. 10.0.0.0/8 means every address starting with 10." },
+    { "t": "Longest-prefix match", "d": "Of all routes that match a destination, the router uses the most specific one." },
+    { "t": "TTL", "d": "Time to live: a counter each router decrements. At zero, the packet is dropped." },
+    { "t": "NAT", "d": "Network address translation: your home router rewrites private addresses to its one public address." }
+  ],
+
+  "labs": [
+    { "n": "0", "t": "networking warmup", "b": "fetch a page by hand with telnet, write webget (about 8 lines), build ByteStream" },
+    { "n": "1", "t": "stitching substrings into a byte stream", "b": "Reassembler (about 50 to 60 lines on top of the starter code)" },
+    { "n": "2", "t": "the TCP receiver", "b": "Wrap32 wrap (1 line) and unwrap (under 10), then TCPReceiver" },
+    { "n": "3", "t": "the TCP sender", "b": "fill the window, retransmission timer, exponential backoff, then talk to Linux's TCP" },
+    { "n": "4", "t": "measuring the real world", "b": "ping a host for an hour, analyse loss and RTT" },
+    { "n": "5", "t": "down the stack (the network interface)", "b": "ARP cache (30 s), request throttle (5 s), queued datagrams" },
+    { "n": "6", "t": "building an IP router", "b": "longest-prefix match, TTL, forwarding between interfaces" },
+    { "n": "7", "t": "making an Internet + something creative", "b": "join classmates' stacks into one network; recreate the 1969 ARPANET link" }
+  ]
+}

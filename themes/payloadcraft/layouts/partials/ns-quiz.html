@@ -1,0 +1,14 @@
+{{/* self-check for one part of the netstack guide. input: a list of {q, a}. */}}
+{{ with . }}
+<div class="ns-check">
+  <span class="zt-k">check yourself · answer in your head, then open</span>
+  <div class="zt-quiz">
+    {{ range . }}
+      <details class="zt-q">
+        <summary><span class="zt-q-c">{{ .q }}</span><span class="zt-q-r">reveal</span></summary>
+        <p>{{ .a }}</p>
+      </details>
+    {{ end }}
+  </div>
+</div>
+{{ end }}
