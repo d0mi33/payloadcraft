@@ -1,0 +1,377 @@
+{{/* parts 05–12 of the aws learning page. input: dict "d" (dataset) "page".
+     same shape as 01–04: diagram, one line to remember, then everything else folded. */}}
+{{ $d := .d }}
+
+  {{/* ============================ 05 ============================ */}}
+  <section class="zt-part al-part" id="keys">
+    <div class="zt-head"><span class="zt-no">05</span><span class="zt-label">encryption</span><h2>Locks and keys</h2></div>
+
+    <div class="af">
+      <div class="af-row">
+        <div class="af-node"><span class="af-t">Your file</span><span class="af-s">any size</span></div>
+        <span class="af-arrow"><b>locked with</b></span>
+        <div class="af-node is-key"><span class="af-t">Data key</span><span class="af-s">small, one per file</span></div>
+        <span class="af-arrow"><b>locked with</b></span>
+        <div class="af-node is-check"><span class="af-t">KMS key</span><span class="af-s">never leaves KMS</span></div>
+      </div>
+      <div class="af-foot"><span class="af-pill is-ok">stored together: locked file + locked data key</span><span class="af-pill is-soft">to read: ask KMS to unlock the small key</span></div>
+      <div class="af-split">
+        <div><span class="af-pill is-check">in transit</span><p>TLS on the wire. On S3, enforce it with <code>aws:SecureTransport</code>.</p></div>
+        <div><span class="af-pill is-key">at rest</span><p>SSE-KMS on disk. The key policy decides who can decrypt.</p></div>
+      </div>
+    </div>
+
+    <p class="al-one"><span class="zt-k">remember</span>A small key locks the data, a big key locks the small key, and the big key never leaves KMS.</p>
+
+    <details class="al-more">
+      <summary><span>the full explanation · simulator · self-check</span><span class="stage-x" aria-hidden="true"></span></summary>
+      <div class="al-more-body">
+        <p class="zt-lede">AWS encrypts at rest with <b>envelope encryption</b>. Picture a hotel. Your valuables go in a room safe with a small key (the <b>data key</b>). You lock that key in the front desk's master safe (the <b>KMS key</b>), which never leaves the building. To open your safe later, you ask the front desk for your small key. They check your ID every time, and write down every request.</p>
+
+        <div class="ns-sim" data-sim="envelope">
+          <div class="ns-sim-h"><span>simulator · envelope encryption</span><span>step through an encrypt, then a decrypt</span></div>
+          <div class="ns-sim-body"><noscript><p>With JavaScript on, this steps through GenerateDataKey, local encryption, storing the wrapped key, and KMS Decrypt.</p></noscript></div>
+        </div>
+
+        <p class="ns-p">Why two keys? KMS only handles small things (up to 4 KB), never lets its keys out, and charges per request. With a data key, your gigabytes are encrypted locally and quickly, and KMS only ever touches a 32-byte key. Disable the KMS key and every data key under it, and so all the data, becomes unreadable at once.</p>
+
+        <div class="zt-terms">
+          <div class="zt-term"><span class="zt-k">the key policy is the root</span><p>Every KMS key has a <b>key policy</b>, and it's mandatory. IAM policies only count if the key policy says "trust this account's IAM" (the default statement does). S3 is different: there, IAM alone is enough in the same account.</p></div>
+          <div class="zt-term"><span class="zt-k">aws managed vs customer managed</span><p><b>AWS managed</b> keys (<code>aws/s3</code>) are free, but you can't edit their policy, so you can't share them across accounts. <b>Customer managed</b> keys give you control: policy, rotation, cross-account access, disabling.</p></div>
+        </div>
+
+        <h3 class="ns-h3" id="secrets">Secrets are different from keys</h3>
+        <p class="ns-p">A database password or API key is a <b>secret</b>. It goes in <b>Secrets Manager</b> (built-in rotation, cross-account sharing) or a <b>SecureString</b> in Parameter Store (cheaper, no built-in rotation). Code fetches it at runtime using its role, so it's never in the code, the image or the environment variables.</p>
+
+        <div class="al-say">
+          <span class="zt-k">how I'd answer · "how do you protect data in AWS?"</span>
+          <p>"In transit with TLS 1.2 or newer, enforced with an <code>aws:SecureTransport</code> deny on the bucket. At rest with SSE-KMS and a customer managed key, which gives me a second, independent permission check and a CloudTrail record of every decrypt. Secrets in Secrets Manager with rotation, fetched at runtime by the workload's role. And key admins kept separate from the people who use the key."</p>
+        </div>
+        <aside class="ns-atk">
+          <span class="zt-k">attacker's view</span>
+          <p>Encryption at rest protects against a stolen disk, which is almost never the threat. Against stolen <i>credentials</i>, it only helps if that identity can't call <code>kms:Decrypt</code>. That's why the key policy is a real control and SSE-S3 mostly ticks a compliance box.</p>
+        </aside>
+        {{ partial "ns-quiz.html" (index $d.quiz "keys") }}
+      </div>
+    </details>
+  </section>
+
+  {{/* ============================ 06 ============================ */}}
+  <section class="zt-part al-part" id="network">
+    <div class="zt-head"><span class="zt-no">06</span><span class="zt-label">network</span><h2>The VPC is a gated campus</h2></div>
+
+    <div class="af">
+      <div class="af-row">
+        <div class="af-node is-soft"><span class="af-t">Internet</span></div>
+        <span class="af-arrow"><b>internet gateway</b></span>
+        <div class="af-zone af-zone-in">
+          <span class="af-zl">VPC · your campus</span>
+          <div class="af-row">
+            <div class="af-node is-check"><span class="af-t">Public subnet</span><span class="af-s">load balancer, NAT</span></div>
+            <span class="af-arrow" aria-hidden="true"></span>
+            <div class="af-node is-ok"><span class="af-t">Private subnet</span><span class="af-s">app, database</span></div>
+          </div>
+        </div>
+        <span class="af-arrow"><b>VPC endpoint</b></span>
+        <div class="af-node"><span class="af-t">S3, AWS APIs</span><span class="af-s">never over the internet</span></div>
+      </div>
+      <div class="af-foot"><span class="af-pill is-check">public = a route to the internet gateway, nothing else</span><span class="af-pill is-soft">NAT: out only, nobody can start a connection in</span></div>
+      <div class="af-split">
+        <div><span class="af-pill is-ok">security group · remembers</span><p>on each instance · allow rules only · <b>stateful</b>: the reply goes out on its own</p></div>
+        <div><span class="af-pill is-deny">NACL · forgets</span><p>on the subnet · numbered allow and deny · <b>stateless</b>: the reply needs ports 1024–65535 allowed</p></div>
+      </div>
+    </div>
+
+    <p class="al-one"><span class="zt-k">remember</span>Public means there's a route to the gate. The security group remembers faces, the NACL doesn't.</p>
+
+    <details class="al-more">
+      <summary><span>the full explanation · packet simulator · self-check</span><span class="stage-x" aria-hidden="true"></span></summary>
+      <div class="al-more-body">
+        <p class="zt-lede">A <b>VPC</b> is your private network inside AWS, a fenced campus with your own address range (say <code>10.0.0.0/16</code>). <b>Subnets</b> are buildings, each in one availability zone. Each subnet has a <b>route table</b>: signposts saying where traffic for each destination goes next.</p>
+
+        <div class="ns-sim" data-sim="vpc">
+          <div class="ns-sim-h"><span>simulator · follow a packet through the campus</span><span>break a rule, see where it dies</span></div>
+          <div class="ns-sim-body"><noscript><p>With JavaScript on, this follows a request and its reply through the internet gateway, NACL and security group.</p></noscript></div>
+        </div>
+
+        <p class="ns-p">The classic NACL mistake: you allow inbound 443 and the site still hangs. The request got in, but the reply goes back to the client's random <b>ephemeral port</b> (1024 to 65535), and the stateless NACL has no outbound rule for it. That's why most teams rely on security groups, and keep NACLs for broad blocks of known-bad ranges.</p>
+        <p class="ns-p"><b>Gateway endpoints</b> (S3 and DynamoDB only) are free route-table entries. <b>Interface endpoints</b> (PrivateLink) put a private IP in your subnet, work for most services, and cost per hour. Through either one, <code>aws:SourceIp</code> holds no public IP, so use <code>aws:SourceVpce</code> in policies instead.</p>
+
+        <div class="ns-real">
+          <span class="zt-k">in real life</span>
+          <p>A good default: load balancer in public subnets, apps and databases in private ones. The database's security group allows 5432 <i>only from the app's security group</i>, so new app servers are allowed in automatically and nothing else ever is. Admins use <b>Session Manager</b> instead of SSH, so port 22 is never open.</p>
+        </div>
+        <div class="al-say">
+          <span class="zt-k">how I'd answer · "security groups vs NACLs?"</span>
+          <p>"Security groups attach to network interfaces, only allow, and are stateful, so return traffic is automatic. NACLs attach to subnets, allow and deny, are checked in rule-number order, and are stateless, so I'd have to allow the ephemeral return ports myself. Security groups are my main control, referencing other groups rather than IPs. For AWS services, VPC endpoints, so traffic never touches the internet."</p>
+        </div>
+        <aside class="ns-atk">
+          <span class="zt-k">attacker's view</span>
+          <p>Security groups open to <code>0.0.0.0/0</code> on 22, 3389 or a database port are found by scanners within minutes. Inside, an attacker looks for flat networks where everything trusts <code>10.0.0.0/8</code>. <b>VPC Flow Logs</b> show those connections afterwards (not their contents).</p>
+        </aside>
+        {{ partial "ns-quiz.html" (index $d.quiz "network") }}
+      </div>
+    </details>
+  </section>
+
+  {{/* ============================ 07 ============================ */}}
+  <section class="zt-part al-part" id="compute">
+    <div class="zt-head"><span class="zt-no">07</span><span class="zt-label">compute</span><h2>Where code runs, and where its keys live</h2></div>
+
+    <div class="af">
+      <span class="af-cap">EC2 · an SSRF bug meets the metadata service</span>
+      <div class="af-row">
+        <div class="af-node is-soft"><span class="af-t">Attacker</span><span class="af-s">?url=169.254.169.254</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node"><span class="af-t">Your app on EC2</span><span class="af-s">fetches the URL for them</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node"><span class="af-t">Metadata service</span><span class="af-s">holds the role's keys</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-stack">
+          <div class="af-node is-deny"><span class="af-t">IMDSv1</span><span class="af-s">one GET → keys leak</span></div>
+          <div class="af-node is-ok"><span class="af-t">IMDSv2</span><span class="af-s">needs a PUT token → nothing leaks</span></div>
+        </div>
+      </div>
+
+      <span class="af-cap" id="lambda">Lambda · two policies, two directions</span>
+      <div class="af-row">
+        <div class="af-node"><span class="af-t">API Gateway, S3 event</span><span class="af-s">the callers</span></div>
+        <span class="af-arrow"><b>resource policy <span>who can call it</span></b></span>
+        <div class="af-node is-key"><span class="af-t">Function</span><span class="af-s">keys sit in env vars</span></div>
+        <span class="af-arrow"><b>execution role <span>what it can do</span></b></span>
+        <div class="af-node"><span class="af-t">Table, bucket</span><span class="af-s">what it touches</span></div>
+      </div>
+      <div class="af-foot"><span class="af-pill is-soft">ECS: task role = your app · execution role = the agent</span><span class="af-pill is-soft">EKS: one role per pod, no node metadata</span></div>
+    </div>
+
+    <p class="al-one"><span class="zt-k">remember</span>SSRF on EC2 means stealing the role. IMDSv2 asks for a PUT first, and SSRF can usually only GET.</p>
+
+    <details class="al-more">
+      <summary><span>the full explanation · SSRF replay · self-check</span><span class="stage-x" aria-hidden="true"></span></summary>
+      <div class="al-more-body">
+        <p class="zt-lede">Code in AWS never gets a stored key. It gets its <b>role's</b> temporary credentials, handed over by the platform. Where those credentials live is what an attacker goes after.</p>
+        <p class="ns-p">Every EC2 instance can call <code>169.254.169.254</code>, the <b>instance metadata service</b>. With <b>IMDSv1</b>, one plain GET returns the role's keys, so any <b>SSRF</b> bug (making the server fetch a URL for the attacker) turns into stolen credentials. <b>IMDSv2</b> first requires a PUT with a special header to get a session token, which a typical SSRF can't send.</p>
+
+        <div class="ns-sim" data-sim="imds">
+          <div class="ns-sim-h"><span>simulator · SSRF against the metadata service</span><span>IMDSv1 vs IMDSv2</span></div>
+          <div class="ns-sim-body"><noscript><p>With JavaScript on, this replays an SSRF attack against IMDSv1 and IMDSv2.</p></noscript></div>
+        </div>
+
+        <p class="ns-p"><b>Lambda:</b> the role's keys sit in environment variables while it runs, so a bug that dumps the environment leaks them. A <b>function URL</b> with auth type <code>NONE</code> is open to the internet. <code>/tmp</code> survives between warm invocations. <b>Containers:</b> in ECS, the task execution role is for the agent (pull image, write logs, fetch secrets) and the task role is for your app. In EKS, use Pod Identity or IRSA, and block pods from the node's metadata, or every pod inherits the node's role.</p>
+
+        <div class="al-say">
+          <span class="zt-k">how I'd answer · "how do you secure compute credentials?"</span>
+          <p>"Each workload gets its own narrow role and no stored keys. On EC2, IMDSv2 required everywhere, enforced across the organization. On Lambda, a tight execution role, secrets out of environment variables, and no unauthenticated function URLs. On EKS, per-pod roles and no pod access to node metadata. GuardDuty alerts if instance credentials are ever used from outside AWS."</p>
+        </div>
+        <aside class="ns-atk">
+          <span class="zt-k">attacker's view</span>
+          <p>The 2019 Capital One breach followed this exact chain: SSRF through a misconfigured firewall on EC2, IMDSv1 handing out the role's keys, and a role that could read far more of S3 than it needed. About 100 million people's records were taken.</p>
+        </aside>
+        {{ partial "ns-quiz.html" (index $d.quiz "compute") }}
+      </div>
+    </details>
+  </section>
+
+  {{/* ============================ 08 ============================ */}}
+  <section class="zt-part al-part" id="edge">
+    <div class="zt-head"><span class="zt-no">08</span><span class="zt-label">the front door</span><h2>One question per service</h2></div>
+
+    <div class="af">
+      <div class="af-row af-tight">
+        <div class="af-node is-soft"><span class="af-t">User</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node"><span class="af-t">Shield</span><span class="af-s">a flood?</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node"><span class="af-t">WAF</span><span class="af-s">a bad request?</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node"><span class="af-t">CloudFront</span><span class="af-s">fast, private origin</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node is-check"><span class="af-t">Cognito</span><span class="af-s">who are you?</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node is-check"><span class="af-t">API Gateway</span><span class="af-s">may you?</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node is-key"><span class="af-t">Your code</span><span class="af-s">is it yours?</span></div>
+      </div>
+      <div class="af-foot"><span class="af-pill is-soft">private S3 behind CloudFront: Origin Access Control</span><span class="af-pill is-key">no service checks "is this record yours?" That part is your code</span></div>
+    </div>
+
+    <p class="al-one"><span class="zt-k">remember</span>Shield takes floods, WAF takes bad requests, Cognito says who, API Gateway says if, and your code says whose.</p>
+
+    <details class="al-more">
+      <summary><span>the full explanation · self-check</span><span class="stage-x" aria-hidden="true"></span></summary>
+      <div class="al-more-body">
+        <ol class="al-door">
+          <li><span class="q">Is this a flood?</span><b>Shield</b><span>Standard is free and always on, for network floods (layers 3 and 4). Advanced is paid: a response team, layer 7 help, and refunds for scaling costs during an attack.</span></li>
+          <li><span class="q">Is this request bad?</span><b>WAF</b><span>Inspects HTTP: SQL injection and XSS patterns, bad IPs, bots, rate limits. Attaches to CloudFront, a load balancer, API Gateway or AppSync.</span></li>
+          <li><span class="q">Where should it go?</span><b>CloudFront</b><span>The CDN. With <b>Origin Access Control</b>, it's the only thing allowed to read your private bucket.</span></li>
+          <li><span class="q">Who is this?</span><b>Cognito</b><span>A <b>user pool</b> signs people in and issues JWTs. An <b>identity pool</b> swaps a token for temporary AWS credentials.</span></li>
+          <li><span class="q">May they call this?</span><b>API Gateway</b><span>An authorizer (IAM, Cognito or JWT, or your own Lambda), request validation, throttling.</span></li>
+        </ol>
+        <div class="ns-real">
+          <span class="zt-k">the part no service does</span>
+          <p>None of these knows that user 42 shouldn't read user 43's invoice. That check, <b>object-level authorization</b>, lives in your code. Missing it (BOLA or IDOR) is the most common serious API bug.</p>
+        </div>
+        <div class="al-say">
+          <span class="zt-k">how I'd answer · "how do you protect a public web app?"</span>
+          <p>"CloudFront in front with WAF managed rules and a rate-based rule, and Shield Standard underneath for free. The S3 origin is private behind Origin Access Control, and the load balancer only accepts traffic from CloudFront. Users sign in through Cognito, API Gateway validates the JWT, and the code still checks that this user owns the record."</p>
+        </div>
+        {{ partial "ns-quiz.html" (index $d.quiz "edge") }}
+      </div>
+    </details>
+  </section>
+
+  {{/* ============================ 09 ============================ */}}
+  <section class="zt-part al-part" id="detect">
+    <div class="zt-head"><span class="zt-no">09</span><span class="zt-label">detection</span><h2>Seeing it happen</h2></div>
+
+    <div class="af">
+      <div class="af-row">
+        <div class="af-node is-soft"><span class="af-t">Something happens</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node"><span class="af-t">CloudTrail</span><span class="af-s">records it</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node is-check"><span class="af-t">GuardDuty</span><span class="af-s">suspects it</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node"><span class="af-t">Security Hub</span><span class="af-s">collects it</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node is-ok"><span class="af-t">EventBridge</span><span class="af-s">reacts to it</span></div>
+      </div>
+      <div class="af-foot"><span class="af-pill is-soft">Config, on the side: remembers what everything looked like</span></div>
+      <span class="af-cap">when it goes wrong</span>
+      <div class="af-row af-tight">
+        <div class="af-node is-check"><span class="af-t">Contain</span><span class="af-s">disable, don't delete</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node"><span class="af-t">Scope</span><span class="af-s">CloudTrail, every region</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node"><span class="af-t">Hunt</span><span class="af-s">new users, keys, functions</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node is-ok"><span class="af-t">Fix the cause</span><span class="af-s">as high up as you can</span></div>
+      </div>
+    </div>
+
+    <p class="al-one"><span class="zt-k">remember</span>CloudTrail records it, GuardDuty suspects it, Config remembers it, Security Hub collects it, EventBridge reacts to it.</p>
+
+    <details class="al-more">
+      <summary><span>the full explanation · self-check</span><span class="stage-x" aria-hidden="true"></span></summary>
+      <div class="al-more-body">
+        <ol class="al-door">
+          <li><span class="q">the recorder</span><b>CloudTrail</b><span>Who called which API, when, from where. Management events are on by default (90 days). <b>Data events</b>, like S3 object reads, are off until you turn them on in a trail.</span></li>
+          <li><span class="q">the detective</span><b>GuardDuty</b><span>Reads CloudTrail, VPC flow logs and DNS logs by itself and raises findings: crypto mining, credentials used from outside AWS, calls to known bad IPs.</span></li>
+          <li><span class="q">the historian</span><b>Config</b><span>What every resource looked like over time, checked against rules like "no public buckets".</span></li>
+          <li><span class="q">the inbox</span><b>Security Hub</b><span>Findings from all of the above plus Inspector and Macie, scored against standards like CIS.</span></li>
+          <li><span class="q">the reflex</span><b>EventBridge</b><span>Sends a finding to an automatic response, like a Lambda that isolates an instance.</span></li>
+        </ol>
+        <div class="al-say">
+          <span class="zt-k">how I'd answer · "how do you set up logging for an AWS organization?"</span>
+          <p>"An organization trail for every account and region, delivered to a separate log-archive account with log file validation on. Data events for sensitive buckets. GuardDuty and Security Hub organization-wide with a delegated admin in a security account, Config recording everywhere, and EventBridge sending high-severity findings to on-call and to automatic containment."</p>
+        </div>
+        <aside class="ns-atk">
+          <span class="zt-k">attacker's view</span>
+          <p>A careful attacker's first moves are <code>cloudtrail:StopLogging</code> or <code>guardduty:DeleteDetector</code>, in regions nobody watches. Defenses: an SCP denying those to everyone but a security role, an organization trail members can't touch, and an SCP that blocks unused regions.</p>
+        </aside>
+        {{ partial "ns-quiz.html" (index $d.quiz "detect") }}
+      </div>
+    </details>
+  </section>
+
+  {{/* ============================ 10 ============================ */}}
+  <section class="zt-part al-part" id="org">
+    <div class="zt-head"><span class="zt-no">10</span><span class="zt-label">org scale</span><h2>Guardrails for many accounts</h2></div>
+
+    <div class="af">
+      <div class="af-zone">
+        <span class="af-zl">your organization · many accounts, grouped in OUs</span>
+        <div class="af-split af-split-tight">
+          <div class="af-ceil"><span class="af-pill is-check">SCP</span><div class="af-node"><span class="af-t">Your people</span><span class="af-s">users and roles in your accounts</span></div><p>caps what they can do, anywhere</p></div>
+          <div class="af-ceil"><span class="af-pill is-key">RCP</span><div class="af-node"><span class="af-t">Your stuff</span><span class="af-s">buckets, keys, secrets, queues</span></div><p>caps what <b>anyone</b> can do to it</p></div>
+        </div>
+      </div>
+      <div class="af-foot af-sum">
+        <span class="af-pill is-ok">trusted identities</span><i>+</i><span class="af-pill is-ok">trusted resources</span><i>+</i><span class="af-pill is-ok">expected networks</span><i>=</i><span class="af-pill is-check">data perimeter</span>
+      </div>
+    </div>
+
+    <p class="al-one"><span class="zt-k">remember</span>An SCP limits what your people can do. An RCP limits what anyone can do to your stuff. Neither one grants anything.</p>
+
+    <details class="al-more">
+      <summary><span>the full explanation · self-check</span><span class="stage-x" aria-hidden="true"></span></summary>
+      <div class="al-more-body">
+        <p class="zt-lede">Real companies have dozens or hundreds of accounts in <b>AWS Organizations</b>, grouped into OUs like Production and Development. The account is the strongest wall AWS has: nothing crosses unless a policy lets it.</p>
+        <div class="zt-terms">
+          <div class="zt-term"><span class="zt-k">SCP · caps your principals</span><p>Applies to every user and role in member accounts, even the account's root user. Examples: deny leaving the organization, deny turning off CloudTrail, deny regions you don't use. Never applies to the management account.</p></div>
+          <div class="zt-term"><span class="zt-k">RCP · caps your resources</span><p>Applies to S3, STS, KMS, SQS, Secrets Manager and more. Example: deny access to our buckets from any principal outside our organization.</p></div>
+          <div class="zt-term"><span class="zt-k">declarative policies</span><p>Lock a service setting across the organization, such as "IMDSv2 required" or "no public AMI sharing".</p></div>
+          <div class="zt-term"><span class="zt-k">centralized root access</span><p>Remove root passwords and keys from member accounts entirely. No root credentials means nothing to phish.</p></div>
+        </div>
+        <p class="ns-p">A <b>data perimeter</b> combines them: only trusted identities (<code>aws:PrincipalOrgID</code>), accessing only trusted resources (<code>aws:ResourceOrgID</code>), only from expected networks (<code>aws:SourceVpc</code>). Stolen credentials then don't work from an attacker's laptop, and can't copy data to an attacker's bucket. <b>Control Tower</b> is AWS's packaged way to set this up.</p>
+        <div class="al-say">
+          <span class="zt-k">how I'd answer · "how would you structure AWS for a growing company?"</span>
+          <p>"One account per workload and environment, under OUs, set up with Control Tower. No workloads in the management account, because SCPs don't apply there. Security tooling and logs in their own accounts. SCPs stop people turning off logging, leaving the organization or using unapproved regions. RCPs and endpoint policies form a data perimeter. Root credentials removed centrally, and people sign in through IAM Identity Center."</p>
+        </div>
+        {{ partial "ns-quiz.html" (index $d.quiz "org") }}
+      </div>
+    </details>
+  </section>
+
+  {{/* ============================ 11 ============================ */}}
+  <section class="zt-part al-part" id="scenarios">
+    <div class="zt-head"><span class="zt-no">11</span><span class="zt-label">put it together</span><h2>Worked scenarios</h2></div>
+
+    <div class="svc-list al-scen">
+      {{ range $i, $s := $d.scenarios }}
+        <details class="svc" id="sc-{{ add $i 1 }}">
+          <summary>
+            <span class="stage-no">{{ printf "%02d" (add $i 1) }}</span>
+            <span class="svc-t"><span class="svc-name svc-q">{{ $s.q }}</span><span class="stage-sub">tests · {{ $s.tests }}</span></span>
+            <span class="stage-x" aria-hidden="true"></span>
+          </summary>
+          <div class="svc-body">
+            <div class="al-say al-say-in"><span class="zt-k">the short answer</span><p>{{ $s.answer }}</p></div>
+            <h4 class="ad-h">step by step</h4>
+            <ol class="ns-steps">{{ range $s.steps }}<li>{{ . | safeHTML }}</li>{{ end }}</ol>
+          </div>
+        </details>
+      {{ end }}
+    </div>
+  </section>
+
+  {{/* ============================ 12 ============================ */}}
+  <section class="zt-part al-part" id="recall">
+    <div class="zt-head"><span class="zt-no">12</span><span class="zt-label">make it stick</span><h2>Recall deck</h2></div>
+
+    <div class="ns-sim al-deck" data-sim="recall">
+      <div class="ns-sim-h"><span>say the answer, then reveal</span><span>saved in this browser only</span></div>
+      <div class="ns-sim-body"><noscript><p>With JavaScript on, this is a flashcard deck that brings each card back just before you'd forget it. Every question is also in the self-checks above.</p></noscript></div>
+    </div>
+
+    <details class="al-more">
+      <summary><span>everything in twelve sentences</span><span class="stage-x" aria-hidden="true"></span></summary>
+      <div class="al-more-body">
+        <ol class="al-recap">
+          <li>Every action in AWS is a signed API request: authenticate, authorize, act, log.</li>
+          <li>Roles are hats: the trust policy says who can wear one, the permission policy says what it allows, and the keys expire on their own.</li>
+          <li>A deny wins, guardrails (SCP, RCP, boundary, session) only cap, grants (identity, resource) open, and crossing accounts needs both sides.</li>
+          <li>S3 checks the pipe, signature, path, policies, guardrails, keys, protection and proof, in that order.</li>
+          <li>An <code>s3:TlsVersion</code> deny doesn't block HTTP. Only an <code>aws:SecureTransport</code> deny does.</li>
+          <li>A data key locks the data, a KMS key locks the data key, and the key policy is the root of access.</li>
+          <li>A subnet is public only if it routes to an internet gateway. Security groups remember, NACLs don't.</li>
+          <li>SSRF on EC2 means role theft, and IMDSv2 is the fix.</li>
+          <li>Lambda's execution role is what it can do, its resource policy is who can call it, and secrets stay out of env vars.</li>
+          <li>Shield takes floods, WAF takes bad requests, Cognito says who, API Gateway says if, and your code says whose.</li>
+          <li>CloudTrail records, GuardDuty suspects, Config remembers, and object reads need data events turned on in advance.</li>
+          <li>Many accounts, SCPs on your people, RCPs on your stuff, and a data perimeter around both.</li>
+        </ol>
+      </div>
+    </details>
+
+    <details class="al-more">
+      <summary><span>glossary</span><span class="stage-x" aria-hidden="true"></span></summary>
+      <div class="al-more-body">
+        <dl class="zt-gloss">
+          {{ range $d.glossary }}<div><dt>{{ .t }}</dt><dd>{{ .d }}</dd></div>{{ end }}
+        </dl>
+      </div>
+    </details>
+
+    <p class="zt-source">Sources: AWS documentation (IAM policy evaluation logic; the Amazon S3 user guide on encryption in transit, Block Public Access, Object Ownership, default encryption and the default SSE-C setting; AWS KMS concepts; Amazon VPC; EC2 instance metadata; AWS Organizations SCPs, RCPs and declarative policies); the AWS Security Blog "TLS 1.2 required for AWS endpoints" (completed February 2024); the AWS Storage Blog on enforcing TLS with S3. As documented in December 2026.</p>
+  </section>

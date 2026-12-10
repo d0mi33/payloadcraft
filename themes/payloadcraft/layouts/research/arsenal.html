@@ -11,6 +11,15 @@
 <article class="post post-wide">
   {{ partial "research-head.html" . }}
 
+  {{ with .GetPage "learn" }}
+    <a class="al-banner" href="{{ .RelPermalink }}">
+      <span class="zt-k">new to this? start underneath</span>
+      <b>{{ .Title }}</b>
+      <span>How AWS actually decides yes or no, one S3 request traced through every check, VPCs, Lambda, KMS and detection, in plain English, with simulators and a recall deck.</span>
+      <span class="al-banner-go" aria-hidden="true">▸▸</span>
+    </a>
+  {{ end }}
+
   {{/* ============================ MAP ============================ */}}
   <div class="rs-legend" aria-hidden="true">
     <span><i class="lg lg-atk"></i>request path</span>

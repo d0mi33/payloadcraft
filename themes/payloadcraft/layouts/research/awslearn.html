@@ -1,0 +1,267 @@
+{{ define "main" }}
+{{/* "aws security, learned from zero" — the fundamentals page under the aws field guide.
+     every part leads with a diagram (.af components, pure html/css) and one line to keep.
+     the full explanation, simulator and self-check sit folded inside .al-more.
+     prose lives here and in partials/awslearn/rest.html; quizzes, s3 stages, scenarios,
+     recall cards and glossary live in data/research/<dataset>.json.
+     simulators are mounted by assets/js/awslearn.js into [data-sim] blocks. */}}
+{{ $d := index hugo.Data.research .Params.dataset }}
+{{ $guide := .CurrentSection }}
+<article class="post post-wide zt ns al">
+  <p class="crumb"><a href="{{ "research/" | absURL }}">research</a><span>/</span><a href="{{ $guide.RelPermalink }}">aws for appsec</a><span>/</span>learn</p>
+  {{ partial "research-head.html" . }}
+
+  {{/* ======================== the whole picture ======================== */}}
+  <section class="al-top" aria-label="the whole picture">
+    <div class="af al-big">
+      <div class="af-zone">
+        <span class="af-zl">inside your organization · <a href="#org">10 guardrails</a> wrap everything</span>
+        <div class="af-row">
+          <a class="af-node" href="#identity"><span class="af-n">02</span><span class="af-t">Who is asking</span><span class="af-s">a role, with keys that expire</span></a>
+          <span class="af-arrow" aria-hidden="true"></span>
+          <a class="af-node" href="#edge"><span class="af-n">08</span><span class="af-t">Front door</span><span class="af-s">WAF, CloudFront, API Gateway</span></a>
+          <span class="af-arrow" aria-hidden="true"></span>
+          <a class="af-node" href="#network"><span class="af-n">06</span><span class="af-t">Network</span><span class="af-s">VPC, subnets, endpoints</span></a>
+          <span class="af-arrow" aria-hidden="true"></span>
+          <a class="af-node is-check" href="#decision"><span class="af-n">03</span><span class="af-t">The decision</span><span class="af-s">deny? capped? granted?</span></a>
+          <span class="af-arrow" aria-hidden="true"></span>
+          <a class="af-node is-ok" href="#s3"><span class="af-n">04</span><span class="af-t">The data</span><span class="af-s">one S3 request, 8 checks</span></a>
+        </div>
+        <div class="af-rail">
+          <a href="#model"><b>01</b> every step above is one signed API call</a>
+          <a href="#compute"><b>07</b> your code runs on EC2, Lambda, containers</a>
+          <a href="#keys"><b>05</b> KMS keys lock the data</a>
+          <a href="#detect"><b>09</b> everything gets logged</a>
+        </div>
+      </div>
+    </div>
+
+    <nav class="al-words" aria-label="jump to a concept">
+      <span class="zt-k">jump to a word</span>
+      <div>
+        <a href="#s3-1">aws:SecureTransport</a><a href="#decision">policy evaluation</a><a href="#identity">trust policy</a><a href="#passrole">PassRole</a><a href="#confused-deputy">ExternalId</a><a href="#decision">permission boundary</a><a href="#org">SCP vs RCP</a><a href="#s3-2">presigned URL</a><a href="#s3-3">VPC endpoint</a><a href="#s3-5">Block Public Access</a><a href="#s3-6">SSE-KMS · SSE-C</a><a href="#s3-7">Object Lock</a><a href="#s3-8">data events</a><a href="#keys">envelope encryption</a><a href="#secrets">Secrets Manager</a><a href="#network">SG vs NACL</a><a href="#network">NAT gateway</a><a href="#compute">IMDSv2 · SSRF</a><a href="#lambda">Lambda roles</a><a href="#edge">OAC · WAF · Shield</a><a href="#edge">Cognito</a><a href="#detect">GuardDuty</a><a href="#sc-1">AccessDenied</a><a href="#sc-4">leaked keys</a><a href="#recall">recall deck</a>
+      </div>
+    </nav>
+  </section>
+
+  {{/* ============================ 01 ============================ */}}
+  <section class="zt-part al-part" id="model">
+    <div class="zt-head"><span class="zt-no">01</span><span class="zt-label">the one idea</span><h2>Every action is a request that gets checked</h2></div>
+
+    <div class="af">
+      <div class="af-row">
+        <div class="af-node"><span class="af-t">Request</span><span class="af-s">action + resource + context</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node is-check"><span class="af-t">Who signed it?</span><span class="af-s">SigV4 → a principal</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node is-check"><span class="af-t">Allowed?</span><span class="af-s">no deny, and some allow</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node is-ok"><span class="af-t">Run it</span><span class="af-s">the action happens</span></div>
+        <span class="af-arrow" aria-hidden="true"></span>
+        <div class="af-node"><span class="af-t">Log it</span><span class="af-s">CloudTrail</span></div>
+      </div>
+      <div class="af-foot"><span class="af-pill is-deny">fail a check → AccessDenied</span><span class="af-pill is-soft">nothing says yes → also denied</span></div>
+      <div class="af-split">
+        <div><span class="af-pill is-check">AWS secures</span><p>security <b>of</b> the cloud: hardware, network, the services</p></div>
+        <div><span class="af-pill is-key">you secure</span><p>security <b>in</b> the cloud: who gets access, every policy, your data</p></div>
+      </div>
+    </div>
+
+    <p class="al-one"><span class="zt-k">remember</span>Who are you, what do you want, and does anyone say no?</p>
+
+    <details class="al-more">
+      <summary><span>the full explanation · self-check</span><span class="stage-x" aria-hidden="true"></span></summary>
+      <div class="al-more-body">
+        <p class="zt-lede">Clicking a button in the console, running <code>aws s3 cp</code>, a Lambda function writing to a table: under the hood, every one of these is an <b>HTTPS request to an AWS API</b>. There's no back door and no special path for the console. If you understand what happens to one request, you understand AWS security.</p>
+        <p class="zt-lede">Picture a large office building with one front desk. Every visitor shows a <b>badge</b> (who are you?) and says which <b>room</b> they want and what they'll do there (what do you want?). The desk checks a stack of rule books. If <b>any</b> rule says "not this person", the answer is no. If <b>no</b> rule says yes, the answer is also no. Only if someone said yes and nobody said no does the door open.</p>
+        <p class="ns-p">A <b>principal</b> is whoever is asking: an IAM user, a role session, an AWS service, or nobody at all (anonymous). A <b>policy</b> is a JSON document of statements, each with an <b>Effect</b> (Allow or Deny), an <b>Action</b>, a <b>Resource</b> (an ARN), and optionally a <b>Condition</b>.</p>
+<pre class="ns-pre"><code>{
+  "Effect":    "Allow",                               ← yes or no
+  "Action":    "s3:GetObject",                        ← what
+  "Resource":  "arn:aws:s3:::reports/*",              ← on which thing
+  "Condition": { "Bool": { "aws:SecureTransport": "true" } }   ← only if
+}</code></pre>
+        <div class="al-say">
+          <span class="zt-k">how I'd answer · "how does AWS decide if a request is allowed?"</span>
+          <p>"Every call is an API request signed with SigV4. AWS first authenticates the signature to find the principal, then gathers every policy that applies: identity policies, resource policies, organization guardrails, boundaries. It starts from deny. An explicit deny anywhere wins, and otherwise something has to allow it. Then it runs the action and logs it to CloudTrail."</p>
+        </div>
+        {{ partial "ns-quiz.html" (index $d.quiz "model") }}
+      </div>
+    </details>
+  </section>
+
+  {{/* ============================ 02 ============================ */}}
+  <section class="zt-part al-part" id="identity">
+    <div class="zt-head"><span class="zt-no">02</span><span class="zt-label">identity</span><h2>Who is asking: roles are hats</h2></div>
+
+    <div class="af">
+      <div class="af-row">
+        <div class="af-node"><span class="af-t">Caller</span><span class="af-s">person, service, CI job</span></div>
+        <span class="af-arrow"><b>trust policy <span>may I wear it?</span></b></span>
+        <div class="af-node is-key"><span class="af-t">Role</span><span class="af-s">a hat, not a person</span></div>
+        <span class="af-arrow"><b>STS <span>here are keys</span></b></span>
+        <div class="af-node is-ok"><span class="af-t">Temporary keys</span><span class="af-s">expire in about an hour</span></div>
+        <span class="af-arrow"><b>permission policy <span>what can it do?</span></b></span>
+        <div class="af-node"><span class="af-t">Resource</span><span class="af-s">bucket, table, queue</span></div>
+      </div>
+      <div class="af-foot">
+        <a class="af-pill is-deny" href="#passrole">PassRole on * → can borrow admin</a>
+        <a class="af-pill is-deny" href="#confused-deputy">confused deputy → fix with ExternalId</a>
+      </div>
+    </div>
+
+    <p class="al-one"><span class="zt-k">remember</span>The trust policy says who can wear the hat. The permission policy says what the hat lets you do.</p>
+
+    <details class="al-more">
+      <summary><span>the full explanation · simulator · self-check</span><span class="stage-x" aria-hidden="true"></span></summary>
+      <div class="al-more-body">
+        <p class="zt-lede">An <b>IAM user</b> is a permanent identity with permanent credentials: a console password, and maybe <b>access keys</b> (an ID starting <code>AKIA</code> plus a secret). Permanent is the problem. Keys get copied into laptops, CI settings and git commits, and they work until someone deletes them.</p>
+        <p class="zt-lede">A <b>role</b> is different. Nobody logs in as a role. A person, a service or an EC2 instance <b>assumes</b> it, and the <b>Security Token Service (STS)</b> hands back temporary credentials (an ID starting <code>ASIA</code>, a secret, and a session token) that expire on their own.</p>
+
+        <div class="ns-sim" data-sim="assume">
+          <div class="ns-sim-h"><span>simulator · assume a role</span><span>pick who is asking</span></div>
+          <div class="ns-sim-body"><noscript><p>With JavaScript on, this steps through an AssumeRole call for different callers, including a vendor with the right and the wrong ExternalId.</p></noscript></div>
+        </div>
+
+        <h3 class="ns-h3" id="passrole">PassRole: borrowing power</h3>
+        <p class="ns-p">When you create a Lambda function or an EC2 instance, you <b>pass</b> it a role to run as. That needs <code>iam:PassRole</code>. If a developer can create functions and pass <i>any</i> role, they can attach the admin role to their own function and run code as admin. Fix: scope PassRole to specific role ARNs, and use the <code>iam:PassedToService</code> condition.</p>
+        <h3 class="ns-h3" id="confused-deputy">The confused deputy</h3>
+        <p class="ns-p">A vendor assumes a role in each customer's account. An attacker who is also a customer gives the vendor <i>your</i> role's ARN as if it were theirs. The vendor (the deputy) has permission, and does it. Fix: an <b>ExternalId</b>, unique per customer, required by your trust policy. For AWS services acting on your behalf, the same idea uses <code>aws:SourceArn</code> and <code>aws:SourceAccount</code>.</p>
+
+        <div class="ns-real">
+          <span class="zt-k">in real life</span>
+          <p>GitHub Actions deploying to AWS no longer needs stored keys. With <b>OIDC federation</b>, GitHub signs a short-lived token ("repo X, branch main") and the role's trust policy accepts only that repo and branch. No keys to leak.</p>
+        </div>
+        <div class="al-say">
+          <span class="zt-k">how I'd answer · "users or roles?"</span>
+          <p>"Roles, almost always. A user has long-lived keys that leak and never expire. A role gives temporary STS credentials, and the trust policy controls exactly who can get them. People sign in through IAM Identity Center, workloads use roles attached to their compute, CI uses OIDC. The only IAM users left are break-glass accounts with MFA."</p>
+        </div>
+        <aside class="ns-atk">
+          <span class="zt-k">attacker's view</span>
+          <p>After landing in an account, an attacker runs <code>aws sts get-caller-identity</code>, then looks for a path upward: <code>iam:PassRole</code>, <code>iam:PutRolePolicy</code>, <code>iam:CreateAccessKey</code> for another user, or <code>iam:UpdateAssumeRolePolicy</code>. Each one is a way to become someone more powerful.</p>
+        </aside>
+        {{ partial "ns-quiz.html" (index $d.quiz "identity") }}
+      </div>
+    </details>
+  </section>
+
+  {{/* ============================ 03 ============================ */}}
+  <section class="zt-part al-part" id="decision">
+    <div class="zt-head"><span class="zt-no">03</span><span class="zt-label">the core</span><h2>How AWS decides yes</h2></div>
+
+    <div class="af">
+      <div class="af-gates">
+        <div class="af-gate"><div class="af-node is-soft"><span class="af-t">Start: everything is denied</span></div><span></span></div>
+        <div class="af-down" aria-hidden="true"></div>
+        <div class="af-gate">
+          <div class="af-node is-check"><span class="af-t">Any explicit Deny, anywhere?</span><span class="af-s">it always wins</span></div>
+          <span class="af-out"><i>yes</i><span class="af-pill is-deny">DENY</span></span>
+        </div>
+        <div class="af-down" aria-hidden="true"><i>no</i></div>
+        <div class="af-gate">
+          <div class="af-node is-check"><span class="af-t">Do all the guardrails include it?</span><span class="af-s">SCP · RCP · permission boundary · session policy</span></div>
+          <span class="af-out"><i>no</i><span class="af-pill is-deny">DENY</span></span>
+        </div>
+        <div class="af-down" aria-hidden="true"><i>yes</i></div>
+        <div class="af-gate">
+          <div class="af-node is-check"><span class="af-t">Does a grant allow it?</span><span class="af-s">same account: identity <b>or</b> resource policy<br>cross-account: identity <b>and</b> resource policy</span></div>
+          <span class="af-out"><i>no</i><span class="af-pill is-deny">DENY</span></span>
+        </div>
+        <div class="af-down" aria-hidden="true"><i>yes</i></div>
+        <div class="af-gate"><div class="af-node is-ok"><span class="af-t">ALLOW</span></div><span></span></div>
+      </div>
+    </div>
+
+    <p class="al-one"><span class="zt-k">remember</span>A deny wins. Guardrails cap. Grants open. Crossing accounts needs both sides to say yes.</p>
+
+    <details class="al-more">
+      <summary><span>the full explanation · policy simulator · self-check</span><span class="stage-x" aria-hidden="true"></span></summary>
+      <div class="al-more-body">
+        <div class="zt-terms">
+          <div class="zt-term"><span class="zt-k">grants · can say yes</span><p><b>Identity policies</b> (on the user or role) and <b>resource policies</b> (on the thing). Bucket policies, KMS key policies, Lambda function policies and role trust policies are all resource policies.</p></div>
+          <div class="zt-term"><span class="zt-k">guardrails · can only cap</span><p><b>SCPs</b> and <b>RCPs</b> from the organization, the <b>permission boundary</b> on a role, and a <b>session policy</b>. They never grant anything. An Allow in them means "not blocked here".</p></div>
+        </div>
+
+        <div class="ns-sim" data-sim="evaluator">
+          <div class="ns-sim-h"><span>simulator · the policy evaluator</span><span>flip any policy and watch the decision</span></div>
+          <div class="ns-sim-body"><noscript><p>With JavaScript on, this lets you toggle each kind of policy and shows the decision with a trace.</p></noscript></div>
+        </div>
+
+        <p class="ns-p">Two details that come up. An SCP doesn't apply to the organization's <b>management account</b>, and neither SCPs nor RCPs apply to <b>service-linked roles</b>. There are also a few documented edge cases where a resource policy that names a principal directly isn't capped by a boundary or session policy. Know they exist. The gates above are the right answer almost every time.</p>
+
+        <div class="al-say">
+          <span class="zt-k">how I'd answer · "the role allows it but we get AccessDenied"</span>
+          <p>"An allow in the identity policy is necessary, but it isn't enough. I'd check for an explicit deny first, usually a condition in the bucket policy like SecureTransport or SourceVpce. Then the guardrails: SCPs and RCPs, the permission boundary, any session policy. Then the other grants: if it's cross-account, does the resource policy allow us? If it's encrypted, does the KMS key policy? I'd confirm with the CloudTrail error message rather than guess."</p>
+        </div>
+        {{ partial "ns-quiz.html" (index $d.quiz "decision") }}
+      </div>
+    </details>
+  </section>
+
+  {{/* ============================ 04 ============================ */}}
+  <section class="zt-part al-part" id="s3">
+    <div class="zt-head"><span class="zt-no">04</span><span class="zt-label">s3, traced</span><h2>One S3 request, eight checks</h2></div>
+
+    <div class="af">
+      <div class="af-grid">
+        {{ $kw := slice "aws:SecureTransport" "SigV4, presigned URLs" "VPC endpoint" "deny · cap · grant" "Block Public Access" "SSE-KMS, kms:Decrypt" "versioning, Object Lock" "data events" }}
+        {{ $short := slice "Pipe" "Signature" "Path" "Policies" "Guardrails" "Keys" "Protection" "Proof" }}
+        {{ range $i, $s := $d.s3stages }}
+          <a class="af-node{{ if eq $i 0 }} is-check{{ end }}" href="#s3-{{ $s.n }}"><span class="af-n">{{ printf "%02d" (int $s.n) }}</span><span class="af-t">{{ index $short $i }}</span><span class="af-s">{{ index $kw $i }}</span></a>
+        {{ end }}
+      </div>
+      <div class="af-foot"><span class="af-pill is-soft">GET s3://reports/q3.pdf goes through all eight, in order</span></div>
+    </div>
+
+    <p class="al-one"><span class="zt-k">remember</span>Pipe, signature, path, policies, guardrails, keys, protection, proof.</p>
+
+    <ol class="stages al-stages">
+      {{ range $d.s3stages }}
+        <li class="stage" id="s3-{{ .n }}">
+          <details>
+            <summary>
+              <span class="stage-no">{{ printf "%02d" (int .n) }}</span>
+              <span class="stage-t"><span class="stage-title">{{ .title }}</span><span class="stage-sub">{{ .sub }}</span></span>
+              <span class="stage-x" aria-hidden="true"></span>
+            </summary>
+            <div class="stage-body">
+              <p class="stage-concept">{{ .concept | safeHTML }}</p>
+              <div class="al-say al-say-in"><span class="zt-k">how I'd answer</span><p>{{ .answer | safeHTML }}</p></div>
+              {{ with .snippet }}<pre class="ns-pre al-policy"><code>{{ . }}</code></pre>{{ end }}
+              {{ with .gotcha }}<aside class="gotcha"><span class="gotcha-k">gotcha</span><p>{{ . | safeHTML }}</p></aside>{{ end }}
+            </div>
+          </details>
+        </li>
+      {{ end }}
+    </ol>
+
+    <details class="al-more">
+      <summary><span>request tracer · self-check</span><span class="stage-x" aria-hidden="true"></span></summary>
+      <div class="al-more-body">
+        <div class="ns-sim" data-sim="s3trace">
+          <div class="ns-sim-h"><span>simulator · trace a GetObject</span><span>change the setup, watch where it stops</span></div>
+          <div class="ns-sim-body"><noscript><p>With JavaScript on, this traces a GetObject through the eight checks and shows the first one that stops it.</p></noscript></div>
+        </div>
+        <aside class="ns-atk">
+          <span class="zt-k">attacker's view</span>
+          <p>Attackers guess bucket names (<code>company-backups</code>, <code>company-prod-logs</code>) and test each one anonymously. With stolen credentials, the goal is copying data out to a bucket they own, which is what the endpoint policy in check 3 and an RCP in part 10 stop.</p>
+        </aside>
+        {{ partial "ns-quiz.html" (index $d.quiz "s3") }}
+      </div>
+    </details>
+  </section>
+
+  {{ partial "awslearn/rest.html" (dict "d" $d "page" .) }}
+
+  {{ partial "research-foot.html" . }}
+</article>
+
+{{ $cards := slice }}
+{{ range $id, $qs := $d.quiz }}{{ range $qs }}{{ $cards = $cards | append (dict "p" $id "q" .q "a" .a) }}{{ end }}{{ end }}
+{{ range $d.cards }}{{ $cards = $cards | append . }}{{ end }}
+<script type="application/json" id="al-cards">{{ $cards | jsonify | safeJS }}</script>
+<script type="application/json" id="al-parts">{{ $d.route | jsonify | safeJS }}</script>
+
+{{ $js := resources.Get "js/awslearn.js" | minify | fingerprint }}
+<script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
+{{ end }}

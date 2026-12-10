@@ -1,0 +1,305 @@
+{
+  "route": [
+    { "id": "model",    "t": "One idea runs AWS",           "s": "every action is a signed request that gets judged" },
+    { "id": "identity", "t": "Who is asking",               "s": "users, roles, STS and borrowed badges" },
+    { "id": "decision", "t": "How AWS decides yes",         "s": "policy evaluation, with a simulator" },
+    { "id": "s3",       "t": "One S3 request, every check", "s": "SecureTransport to object lock, traced" },
+    { "id": "keys",     "t": "Locks and keys",              "s": "KMS, envelope encryption, secrets" },
+    { "id": "network",  "t": "The VPC is a gated campus",   "s": "subnets, routes, SGs vs NACLs, endpoints" },
+    { "id": "compute",  "t": "Where code runs",             "s": "EC2 metadata, Lambda, containers" },
+    { "id": "edge",     "t": "The front door",              "s": "CloudFront, WAF, API Gateway, Cognito" },
+    { "id": "detect",   "t": "Seeing it happen",            "s": "CloudTrail, GuardDuty, Config, response" },
+    { "id": "org",      "t": "Guardrails for many accounts","s": "Organizations, SCPs, RCPs, root" },
+    { "id": "scenarios","t": "Worked scenarios",            "s": "real problems, answered out loud" },
+    { "id": "recall",   "t": "Recall deck",                 "s": "spaced repetition, saved in your browser" }
+  ],
+
+  "quiz": {
+    "model": [
+      { "q": "What are the two questions AWS asks about every single API call, in order?", "a": "First authentication: who signed this request? Then authorization: is that identity allowed to do this action on this resource, right now, under these conditions? Only then does the action run." },
+      { "q": "If no policy anywhere mentions an action, is it allowed?", "a": "No. Everything starts as an implicit deny. Something has to say Allow, and nothing may say Deny." },
+      { "q": "Under the shared responsibility model, who is responsible for a public S3 bucket?", "a": "You are. AWS secures the infrastructure that runs S3 (security OF the cloud). How you configure your bucket, its policy and who can read it is security IN the cloud, which is yours." }
+    ],
+    "identity": [
+      { "q": "What is the difference between a role's trust policy and its permission policy?", "a": "The trust policy says who may assume (wear) the role. The permission policy says what the role can do once someone is wearing it. You need both to line up." },
+      { "q": "Why are roles preferred over IAM users for applications?", "a": "Roles hand out temporary credentials from STS that expire on their own, usually within an hour. IAM users have long-lived access keys that sit in config files and leak in git repos." },
+      { "q": "A user can create Lambda functions and has iam:PassRole on every role. Why is that dangerous?", "a": "They can create a function, attach the most powerful role in the account to it, and run their own code as that role. PassRole on * plus the ability to create compute is a privilege escalation path to admin." },
+      { "q": "What is the confused deputy problem, and what stops it for a third-party vendor?", "a": "A trusted service is tricked into using its access on behalf of someone who should not have it. For a vendor assuming a role in your account, an ExternalId condition in the trust policy stops another of the vendor's customers from pointing the vendor at your role." }
+    ],
+    "decision": [
+      { "q": "Say the evaluation rule in one sentence.", "a": "An explicit Deny anywhere wins; otherwise every guardrail that applies (SCP, RCP, permission boundary, session policy) must allow it, and at least one grant (identity policy or resource policy) must allow it." },
+      { "q": "Can an SCP grant permissions?", "a": "No. An SCP only sets the maximum for principals in member accounts. If the SCP allows s3:* but no identity policy grants anything, the answer is still deny." },
+      { "q": "Cross-account: Bob in account A wants to read a bucket in account B. What must allow it?", "a": "Both sides. Bob's identity policy in account A must allow the action on that bucket, and the bucket policy in account B must allow Bob (or account A). Within one account, either one is enough." },
+      { "q": "A role's policy allows s3:GetObject, but the call returns AccessDenied. Name four places to look.", "a": "An explicit deny in the bucket policy (for example a SecureTransport or VPC endpoint condition), an SCP or RCP from the organization, a permission boundary on the role, and the KMS key policy if the object is encrypted with SSE-KMS. Also check the VPC endpoint policy if the call goes through one." }
+    ],
+    "s3": [
+      { "q": "Write the condition that blocks plain HTTP on a bucket.", "a": "A Deny statement for all principals and s3:* on both the bucket ARN and bucket/*, with Condition Bool aws:SecureTransport false." },
+      { "q": "Does a statement denying s3:TlsVersion below 1.2 also block plain HTTP?", "a": "No. A plain HTTP request has no TLS version, so the numeric comparison does not match and the deny does not apply. You still need the aws:SecureTransport deny. Since February 2024, AWS endpoints refuse TLS 1.0 and 1.1 anyway." },
+      { "q": "What does Block Public Access do that a bucket policy cannot?", "a": "It overrides policies and ACLs. Even if someone later writes a bucket policy granting Principal *, BPA blocks it. Set at the account level, it protects every bucket, including ones not created yet." },
+      { "q": "The object is encrypted with SSE-KMS and the bucket policy allows the reader. Why might they still get AccessDenied?", "a": "Reading needs kms:Decrypt on the key too. The KMS key policy (and, if it delegates to IAM, the caller's identity policy) has to allow it. That is two separate doors." },
+      { "q": "Who can use a presigned URL?", "a": "Anyone who has the link, until it expires. It carries the signer's permissions, so it can never do more than the signer could, and it stops working early if the signer's temporary credentials expire." }
+    ],
+    "keys": [
+      { "q": "Explain envelope encryption in two sentences.", "a": "Your data is encrypted with a data key, and the data key itself is encrypted with a KMS key that never leaves KMS. You store the encrypted data next to the encrypted data key, and to read it you ask KMS to unwrap the small key." },
+      { "q": "How is a KMS key policy different from an S3 bucket policy?", "a": "A KMS key policy is mandatory and is the root of all access to the key. IAM policies only count if the key policy says to trust the account's IAM. A bucket policy is optional; IAM alone can grant same-account access to S3." },
+      { "q": "Why can't you share an object encrypted with the AWS managed key aws/s3 with another account?", "a": "You cannot edit the key policy of an AWS managed key, so you cannot grant the other account kms:Decrypt. Use a customer managed key when data must cross accounts." },
+      { "q": "Where should a database password for a Lambda function live, and why not in an environment variable?", "a": "In Secrets Manager (or a SecureString in Parameter Store), fetched at runtime by the function's role. Environment variables are visible to anyone with lambda:GetFunctionConfiguration, show up in the console, and leak if the code is tricked into dumping its environment." }
+    ],
+    "network": [
+      { "q": "What makes a subnet public?", "a": "Its route table has a route to an internet gateway. Nothing else. A private subnet has no such route, and reaches out (if at all) through a NAT gateway." },
+      { "q": "Security group vs NACL: which is stateful, and why does it matter?", "a": "Security groups are stateful: if a request was allowed in, the reply is allowed out automatically. NACLs are stateless: you must also allow the return traffic on ephemeral ports 1024 to 65535, or replies are dropped." },
+      { "q": "Why does an aws:SourceIp condition break when traffic goes through a VPC endpoint?", "a": "Traffic through the endpoint carries private VPC addresses, not your public IP. Use aws:SourceVpce or aws:SourceVpc conditions instead." },
+      { "q": "Gateway endpoint vs interface endpoint?", "a": "A gateway endpoint is a free route-table entry that exists only for S3 and DynamoDB. An interface endpoint (PrivateLink) is a network interface with a private IP in your subnet, works for most services, and costs per hour and per GB." }
+    ],
+    "compute": [
+      { "q": "Why does IMDSv2 stop most SSRF credential theft?", "a": "Getting credentials needs a session token first, obtained with a PUT request carrying a special header. A typical SSRF only lets the attacker make the server send a GET to a URL, so it can't get the token. The token response also has an IP hop limit, so it won't travel further than the instance by default." },
+      { "q": "Lambda execution role vs Lambda resource-based policy?", "a": "The execution role is what the function can do (read this table, write that bucket). The resource-based policy is who can invoke the function (API Gateway, an S3 event, another account)." },
+      { "q": "In ECS, what is the difference between the task role and the task execution role?", "a": "The task execution role is used by the ECS agent to pull the image, write logs and fetch secrets before the app starts. The task role is what your application code gets. Mixing them up gives the app more power than it needs." },
+      { "q": "Where do a Lambda function's AWS credentials live while it runs?", "a": "In environment variables (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN). Any bug that leaks the environment, such as a code injection reading /proc/self/environ, leaks the role's credentials." }
+    ],
+    "edge": [
+      { "q": "How do you serve a private S3 bucket through CloudFront without making the bucket public?", "a": "Origin Access Control. CloudFront signs its requests to S3, and the bucket policy allows only the cloudfront.amazonaws.com service principal with an aws:SourceArn condition naming your distribution." },
+      { "q": "Cognito user pool vs identity pool?", "a": "A user pool signs people in and gives them JWTs (who are you). An identity pool swaps a token for temporary AWS credentials (what can you touch in AWS)." },
+      { "q": "Which layer does WAF work at, and which does Shield Standard cover?", "a": "WAF inspects HTTP requests at layer 7 (SQL injection patterns, bad bots, rate limits). Shield Standard is free and automatic, and absorbs network and transport floods at layers 3 and 4." }
+    ],
+    "detect": [
+      { "q": "Are S3 object reads logged in CloudTrail by default?", "a": "No. Management events (CreateBucket, PutBucketPolicy) are. Data events (GetObject, PutObject) must be turned on explicitly in a trail and cost extra. Without them you can't say which objects an attacker read." },
+      { "q": "Does GuardDuty need you to turn on VPC Flow Logs?", "a": "No. GuardDuty reads its own independent copy of CloudTrail management events, VPC flow logs and DNS logs. You don't need to enable or pay for them separately." },
+      { "q": "First three actions when an access key leaks?", "a": "Deactivate the key (don't delete it yet, you need it for the investigation), check CloudTrail for everything that key did since it leaked, and hunt for persistence such as new users, keys, roles or Lambda functions the attacker created." }
+    ],
+    "org": [
+      { "q": "SCP vs RCP in one line each.", "a": "An SCP caps what principals in your accounts can do, anywhere. An RCP caps what anyone, even outside your organization, can do to resources in your accounts." },
+      { "q": "Does an SCP restrict the management account?", "a": "No. SCPs never apply to the management account, which is why you keep workloads out of it." },
+      { "q": "What does centralized root access let you do?", "a": "From the management account (or a delegated admin), remove root passwords and access keys from member accounts and run the few root-only tasks centrally, so member accounts have no root credentials to steal." }
+    ]
+  },
+
+  "s3stages": [
+    {
+      "n": 1,
+      "title": "The connection",
+      "sub": "client → s3 endpoint · HTTPS or HTTP · TLS version",
+      "concept": "Before S3 reads a single byte of your request, there is a pipe between you and it. That pipe is either <b>HTTPS</b> (wrapped in TLS, encrypted) or <b>plain HTTP</b> (readable by anyone on the path). S3 still accepts plain HTTP on its regular endpoints. Unless you forbid it, a misconfigured client can send data and signed requests in the clear.",
+      "answer": "I'd put an explicit Deny in the bucket policy for every principal and every S3 action when <code>aws:SecureTransport</code> is <code>false</code>. It has to be a Deny, not an Allow with a condition, because some other statement could still allow the request. It goes on both the bucket ARN and <code>bucket/*</code>. If the auditor asks about TLS versions, I'd mention <code>s3:TlsVersion</code>, but also that AWS has refused TLS 1.0 and 1.1 on its endpoints since February 2024.",
+      "snippet": "{\n  \"Sid\": \"DenyPlainHTTP\",\n  \"Effect\": \"Deny\",\n  \"Principal\": \"*\",\n  \"Action\": \"s3:*\",\n  \"Resource\": [\n    \"arn:aws:s3:::my-bucket\",\n    \"arn:aws:s3:::my-bucket/*\"\n  ],\n  \"Condition\": { \"Bool\": { \"aws:SecureTransport\": \"false\" } }\n}",
+      "gotcha": "A deny on <code>s3:TlsVersion</code> below 1.2 does <b>not</b> block plain HTTP: an HTTP request has no TLS version, so the condition never matches. You need the SecureTransport deny either way. Also, S3 <b>static website endpoints</b> only speak HTTP. If you need HTTPS for a website, put CloudFront in front."
+    },
+    {
+      "n": 2,
+      "title": "Who signed this?",
+      "sub": "SigV4 signature · access key · session token · presigned URL",
+      "concept": "Every request is signed with <b>Signature Version 4</b>: the client takes the request (method, path, headers, date) and makes a fingerprint of it with its secret key. S3 recomputes the fingerprint and checks it matches. The secret never travels. The signature only proves the request came from whoever holds that key, so it's the key, not the person, that S3 trusts. A <b>presigned URL</b> is that same signature, packed into a link someone else can use.",
+      "answer": "I'd say S3 authenticates the signature, then works out the principal behind the key: an IAM user, a role session, or nobody (an anonymous request). Long-lived user keys are the biggest risk, so I prefer roles everywhere and treat presigned URLs as bearer tokens: short expiry, narrow to one object, and never logged in plain text.",
+      "snippet": "",
+      "gotcha": "A presigned URL made with temporary role credentials dies when those credentials expire, even if you set a 7-day expiry. That surprises people whose links stop working after an hour."
+    },
+    {
+      "n": 3,
+      "title": "The network path",
+      "sub": "internet or VPC endpoint · endpoint policy · SourceVpce",
+      "concept": "From inside a VPC, the request either goes out to the public S3 endpoint (through a NAT or internet gateway) or through a <b>VPC endpoint</b>, which keeps it on AWS's private network. A gateway endpoint has its own policy, an extra filter that can say which buckets may be reached through it. That's how you stop a compromised instance from copying data to the attacker's own bucket.",
+      "answer": "For a private workload I'd add an S3 gateway endpoint and write two policies that point at each other: the endpoint policy only allows our organization's buckets (using <code>aws:ResourceOrgID</code>), and the bucket policy denies any request that didn't come through our endpoint (using <code>aws:SourceVpce</code>). Then data can't leave through S3 to a bucket we don't own, and our bucket can't be read from outside our network.",
+      "snippet": "{\n  \"Sid\": \"OnlyThroughOurEndpoint\",\n  \"Effect\": \"Deny\",\n  \"Principal\": \"*\",\n  \"Action\": \"s3:*\",\n  \"Resource\": [\"arn:aws:s3:::my-bucket\", \"arn:aws:s3:::my-bucket/*\"],\n  \"Condition\": { \"StringNotEquals\": { \"aws:SourceVpce\": \"vpce-0abc123\" } }\n}",
+      "gotcha": "Through a VPC endpoint, <code>aws:SourceIp</code> holds no public IP, so IP allowlists silently stop matching. Use <code>aws:SourceVpce</code> or <code>aws:SourceVpc</code>. And a deny-unless-endpoint policy will lock out your own console users, so carve out an admin role before you apply it."
+    },
+    {
+      "n": 4,
+      "title": "The policy stack",
+      "sub": "explicit deny · SCP · RCP · boundary · identity policy · bucket policy",
+      "concept": "Now S3 asks: is this principal allowed to do this action on this bucket or object? It gathers every policy that applies and runs the evaluation from part 03. <b>Any explicit Deny wins.</b> Every guardrail must allow it. Then at least one grant must say yes. In the same account, either the identity policy or the bucket policy is enough. Across accounts, <b>both</b> are needed.",
+      "answer": "I'd walk the layers out loud in this order: explicit denies anywhere, then organization SCPs and RCPs, then the permission boundary and any session policy, then the identity policy and the bucket policy, and finally whether this is cross-account, where both sides must agree. That order is also how I'd debug an AccessDenied.",
+      "snippet": "",
+      "gotcha": "S3 has two kinds of resource: the bucket (<code>arn:aws:s3:::b</code>) and its objects (<code>arn:aws:s3:::b/*</code>). <code>s3:ListBucket</code> works on the bucket; <code>s3:GetObject</code> works on objects. A policy that only lists one of the two ARNs is the most common reason a 'correct' policy doesn't work."
+    },
+    {
+      "n": 5,
+      "title": "Bucket-wide guardrails",
+      "sub": "Block Public Access · Object Ownership · ACLs",
+      "concept": "Above the policies sit two switches that make whole classes of mistake impossible. <b>Block Public Access</b> (four settings, set per bucket or per account) refuses any policy or ACL that would make data public, even one written later. <b>Object Ownership: bucket owner enforced</b> turns ACLs off completely, so the bucket owner owns every object and access is decided by policies alone. Both have been on by default for new buckets since April 2023.",
+      "answer": "I'd turn on Block Public Access at the account level, so it covers buckets that don't exist yet, and keep ACLs disabled. If something truly has to be public, like website assets, I'd serve it through CloudFront with Origin Access Control and keep the bucket itself private. Then there's nothing to accidentally leave open.",
+      "snippet": "",
+      "gotcha": "Most famous S3 leaks came from ACLs like 'AuthenticatedUsers', which people read as 'our users' but which means <b>any AWS account in the world</b>. ACLs are a legacy system. Disabling them removes that trap completely."
+    },
+    {
+      "n": 6,
+      "title": "Encryption at rest",
+      "sub": "SSE-S3 · SSE-KMS · DSSE-KMS · SSE-C · bucket keys",
+      "concept": "Every new object has been encrypted at rest since January 2023. The question is <b>who holds the key</b>. <b>SSE-S3</b>: S3 manages it, invisible to you. <b>SSE-KMS</b>: a KMS key you control, so reading also needs <code>kms:Decrypt</code>, and every use is logged in CloudTrail. <b>SSE-C</b>: you send your own key with every request and S3 never stores it. Since April 2026, SSE-C is disabled by default for new buckets in most regions.",
+      "answer": "For sensitive data I'd use SSE-KMS with a customer managed key, because it gives me a second, independent permission check and an audit trail of every decrypt. I'd turn on S3 Bucket Keys to cut KMS request costs, and use a deny statement or the default encryption setting to make sure nothing gets written unencrypted with the wrong key.",
+      "snippet": "",
+      "gotcha": "Attackers have used <b>SSE-C as ransomware</b>: with stolen credentials they rewrite your objects encrypted with a key only they know. AWS never sees the key, so nobody can recover the data. That's why SSE-C is now off by default, and why you can block it with a policy if you don't use it."
+    },
+    {
+      "n": 7,
+      "title": "Protecting what's stored",
+      "sub": "versioning · MFA delete · Object Lock · replication",
+      "concept": "An allowed request can still be a destructive one. <b>Versioning</b> keeps every old version, so an overwrite or delete can be undone. <b>Object Lock</b> makes versions impossible to delete until a date. In <b>governance mode</b>, specially permitted users can override the lock. In <b>compliance mode</b>, nobody can, not even root. <b>Replication</b> to a bucket in another account means one stolen credential can't wipe both copies.",
+      "answer": "Against ransomware or an angry insider, I'd turn on versioning plus Object Lock in compliance mode for backups, and replicate to a separate account that the production team has no write access to. Versioning alone isn't enough: someone with the right permission can delete every version too.",
+      "snippet": "",
+      "gotcha": "Compliance mode really means nobody. If you set a 10-year retention by mistake, you pay to store that data for 10 years, and AWS support can't undo it. Test with governance mode first."
+    },
+    {
+      "n": 8,
+      "title": "Proof it happened",
+      "sub": "CloudTrail data events · server access logs · Macie · GuardDuty S3",
+      "concept": "The request is done. Could you prove later who read what? Only if you prepared. <b>CloudTrail</b> logs bucket-level actions by default, but object reads and writes are <b>data events</b>, which are off by default. <b>Server access logs</b> are a cheaper, best-effort alternative. <b>Macie</b> scans buckets for personal data. <b>GuardDuty S3 protection</b> flags unusual access patterns.",
+      "answer": "For buckets holding sensitive data, I'd turn on CloudTrail data events, sent to a separate log-archive account with log file validation on. Without that, after a breach you can say the bucket was readable, but not which objects were read or by whom. That's the difference between notifying everyone and notifying the right people.",
+      "snippet": "",
+      "gotcha": "A breach investigation with no data events is guesswork. Turning them on afterwards only shows the future. This is the most common regret in AWS incident response."
+    }
+  ],
+
+  "scenarios": [
+    {
+      "q": "The role's policy allows s3:GetObject on the bucket, yet the call returns AccessDenied. Walk me through it.",
+      "tests": "Whether you know the whole evaluation chain, or only identity policies.",
+      "steps": [
+        "Read the exact error. Newer S3 errors often say which kind of policy denied it (for example 'explicit deny in a resource-based policy' or 'service control policy').",
+        "Check the resource ARN. GetObject needs <code>bucket/*</code>, not just <code>bucket</code>. This is the most common culprit.",
+        "Look for an explicit deny in the bucket policy: a SecureTransport, SourceVpce or SourceIp condition the caller fails.",
+        "Is the object SSE-KMS? Then check the KMS key policy and the caller's kms:Decrypt.",
+        "Go up a level: the SCPs and RCPs on the account and its OUs, then the role's permission boundary and any session policy.",
+        "Is it cross-account? Then the bucket policy must also grant this role or its account.",
+        "Is the call going through a VPC endpoint? Read the endpoint policy.",
+        "Confirm with CloudTrail (the errorCode and errorMessage of the failed event) or with IAM's policy simulator."
+      ],
+      "answer": "I'd treat the identity policy as necessary but not sufficient. I'd check, in order: the ARN, explicit denies, KMS, organization guardrails, boundaries, the cross-account rule, and the endpoint policy. Then I'd confirm it in CloudTrail instead of guessing."
+    },
+    {
+      "q": "A bucket with customer data turned out to be publicly readable. What do you do?",
+      "tests": "Calm incident handling, scoping with evidence, and prevention at the right layer.",
+      "steps": [
+        "Contain: turn on Block Public Access on the bucket immediately. It overrides the bad policy or ACL without you having to find it first.",
+        "Preserve: copy the current bucket policy and ACLs before changing them further, as evidence.",
+        "Scope: when did it become public? Find the PutBucketPolicy or PutBucketAcl event in CloudTrail.",
+        "Was anything read? Only CloudTrail data events or server access logs can answer that. If neither was on, say so honestly: the exposure is the whole window.",
+        "Classify the data with Macie to know what kind of personal data was exposed, for legal and notification decisions.",
+        "Prevent: Block Public Access at the account level, an SCP so only a break-glass role can change it, and an AWS Config rule that alerts on any public bucket."
+      ],
+      "answer": "I'd contain with Block Public Access first, because it works without understanding the cause. Then I'd preserve evidence, measure the exposure window from CloudTrail, and move the protection up to the account and organization level so one person's mistake can't repeat it."
+    },
+    {
+      "q": "An attacker found an SSRF bug in a web app running on EC2. What can they reach, and how do you stop it?",
+      "tests": "The Capital One pattern: SSRF to the metadata service to role credentials to data.",
+      "steps": [
+        "The prize is <code>http://169.254.169.254/</code>, the instance metadata service. With IMDSv1, one GET to the credentials path returns the instance role's temporary keys.",
+        "With those keys, the attacker acts as the instance role from anywhere. In 2019 that path led to S3 data on about 100 million people.",
+        "Fix the root: require IMDSv2 on every instance, and enforce it with a declarative policy or an SCP condition (ec2:MetadataHttpTokens).",
+        "Shrink the blast radius: give the instance role only what the app needs, not s3:* on everything.",
+        "Detect: GuardDuty raises an InstanceCredentialExfiltration finding when instance credentials are used from outside AWS.",
+        "Bonus: add an SCP or a policy using aws:EC2InstanceSourceVPC (or VPC endpoint conditions) so instance credentials only work from your own network."
+      ],
+      "answer": "I'd say SSRF on EC2 really means 'steal the role', so the defenses are IMDSv2 enforced everywhere, a least-privilege instance role, network conditions so stolen credentials don't work elsewhere, and GuardDuty to catch credentials being used from outside AWS."
+    },
+    {
+      "q": "A developer pushed AWS access keys to a public GitHub repo an hour ago.",
+      "tests": "Speed, order of operations, and knowing that attackers plant persistence.",
+      "steps": [
+        "Deactivate the key now. Bots scrape GitHub for keys within minutes. AWS may already have attached the AWSCompromisedKeyQuarantine policy, but don't rely on it.",
+        "Don't delete the key yet. You need its ID to search the logs.",
+        "Search CloudTrail for every call made with that access key ID since the commit time.",
+        "Hunt for persistence: new IAM users, access keys, roles with odd trust policies, Lambda functions, EventBridge rules, and EC2 instances (often crypto miners) in every region.",
+        "Clean up, then delete the key, and rewrite git history. The key is already burned, but this stops it being found again.",
+        "Prevent: secret scanning in pre-commit and CI, and roles with short-lived credentials instead of user access keys."
+      ],
+      "answer": "Deactivate, investigate with CloudTrail, hunt for what the attacker left behind in every region, then remove the reason long-lived keys exist at all."
+    },
+    {
+      "q": "A vendor's SaaS product needs read access to one of your buckets. How do you set it up safely?",
+      "tests": "Cross-account roles, ExternalId and the confused deputy problem.",
+      "steps": [
+        "Create a role in your account with a trust policy naming the vendor's AWS account as principal.",
+        "Add a condition requiring sts:ExternalId to equal the unique ID the vendor gave you. It stops another of their customers tricking the vendor into using your role.",
+        "Give the role read-only access to that one bucket (and kms:Decrypt on its key, if SSE-KMS).",
+        "If you use RCPs, allow this specific vendor in the RCP that otherwise blocks outside access.",
+        "Watch it: Access Analyzer will list the role as external access. That's expected and documented, not a surprise."
+      ],
+      "answer": "A cross-account role with ExternalId, scoped to exactly one bucket, rather than access keys or a bucket policy that names their account broadly. Then they get temporary credentials, I keep control, and I can cut them off with one change."
+    },
+    {
+      "q": "Design guardrails so no team can ever make data public, even by accident.",
+      "tests": "Thinking in layers and at organization scale, not one bucket at a time.",
+      "steps": [
+        "Account-level Block Public Access in every account, set by Control Tower or a script when the account is created.",
+        "An SCP that denies s3:PutAccountPublicAccessBlock (and the bucket version) to everyone except a break-glass role.",
+        "An RCP that denies access to S3, KMS and other supported resources from principals outside the organization (aws:PrincipalOrgID), with exceptions for known partners and AWS services.",
+        "A data perimeter: VPC endpoint policies that only reach your organization's buckets.",
+        "Detect drift with AWS Config rules and Security Hub, and route findings to the owning team through EventBridge."
+      ],
+      "answer": "I'd stack preventive controls (BPA, SCPs, RCPs, endpoint policies) so one mistake isn't enough, then add detective controls so I'd still notice if all of them were bypassed."
+    },
+    {
+      "q": "How would you secure a serverless API: API Gateway, Lambda and DynamoDB?",
+      "tests": "Following one request end to end and naming one control per hop.",
+      "steps": [
+        "Edge: AWS WAF on the API (managed rules plus a rate-based rule). Throttling on the stage.",
+        "Authentication: a Cognito user pool or JWT authorizer, so Lambda only ever sees requests that carry a validated token.",
+        "Authorization inside the function: check the user may touch this specific record, not just that they're logged in. Broken object-level authorization is the number one API risk.",
+        "Lambda's execution role: only the actions it needs on this one table (and not dynamodb:*).",
+        "Secrets from Secrets Manager at runtime, never in environment variables.",
+        "Logs to CloudWatch with no tokens or personal data, plus CloudTrail for the control plane."
+      ],
+      "answer": "Walk the request: WAF and throttling at the door, a real authorizer, object-level checks in code, a tightly scoped execution role, secrets fetched at runtime, and logs that help without leaking."
+    }
+  ],
+
+  "cards": [
+    { "p": "model",    "q": "What does 'security OF the cloud vs IN the cloud' mean?", "a": "AWS secures the hardware, network and services themselves. You secure what you put in them: configuration, identities, data and code." },
+    { "p": "identity", "q": "How long do AssumeRole credentials last by default, and what is the limit for role chaining?", "a": "One hour by default, up to the role's maximum session duration (as long as 12 hours). When a role assumes another role (chaining), the session is capped at one hour." },
+    { "p": "identity", "q": "How do you instantly cut off everyone currently using a role's stolen session?", "a": "'Revoke active sessions' on the role. It adds a policy denying everything to sessions issued before now (aws:TokenIssueTime). New sessions still work." },
+    { "p": "identity", "q": "What does IAM Access Analyzer find?", "a": "Resources shared with outside accounts (external access), permissions nobody has used (unused access), and policy mistakes (validation). It can also check a policy change before you deploy it." },
+    { "p": "identity", "q": "What do aws:SourceArn and aws:SourceAccount protect against?", "a": "The confused deputy problem with AWS services. When a service like SNS or CloudTrail acts on your resource, these conditions ensure it's doing so for your resource, not someone else's." },
+    { "p": "decision", "q": "What is a permission boundary?", "a": "A managed policy attached to a user or role that sets the most it can ever do. It grants nothing by itself. Used so developers can create roles without being able to create roles more powerful than allowed." },
+    { "p": "decision", "q": "What is a session policy?", "a": "A policy passed in when assuming a role. The session gets only the overlap of the role's permissions and the session policy. It can only narrow, never widen." },
+    { "p": "s3",       "q": "s3:ListBucket vs s3:GetObject: which ARN does each need?", "a": "ListBucket acts on the bucket: arn:aws:s3:::name. GetObject acts on objects: arn:aws:s3:::name/*." },
+    { "p": "s3",       "q": "Since when are new S3 objects encrypted by default, and with what?", "a": "Since January 2023, every new object is encrypted with SSE-S3 unless you choose another method." },
+    { "p": "s3",       "q": "Object Lock governance vs compliance mode?", "a": "Governance: users with s3:BypassGovernanceRetention can still delete. Compliance: nobody can delete before the date, not even root." },
+    { "p": "s3",       "q": "What does the AuthenticatedUsers ACL group really mean?", "a": "Any AWS account holder anywhere in the world, not just your users. It was behind many historic leaks. Disable ACLs." },
+    { "p": "keys",     "q": "Does key material ever leave AWS KMS?", "a": "No. Keys stay inside KMS's hardware security modules. You send data (up to 4 KB) or data keys to be encrypted or decrypted there." },
+    { "p": "keys",     "q": "What happens when you schedule a KMS key for deletion?", "a": "A waiting period of 7 to 30 days, during which it can be cancelled. After that, anything encrypted only under that key is gone for good. Disabling the key is the safer first step." },
+    { "p": "keys",     "q": "Secrets Manager vs Parameter Store?", "a": "Secrets Manager costs per secret but has built-in rotation (for example for RDS passwords) and cross-account sharing. Parameter Store SecureString is cheaper and fine for config values that don't rotate." },
+    { "p": "keys",     "q": "Encryption in transit vs at rest, one example each in AWS.", "a": "In transit: TLS between client and S3, enforced with aws:SecureTransport. At rest: SSE-KMS on the stored object." },
+    { "p": "network",  "q": "Where does a NAT gateway live, and what does it allow?", "a": "In a public subnet. It lets instances in private subnets start outbound connections to the internet while nobody on the internet can start a connection to them." },
+    { "p": "network",  "q": "Can a security group deny traffic?", "a": "No. Security groups only have allow rules. To explicitly block an IP range, use a NACL or AWS Network Firewall." },
+    { "p": "network",  "q": "In what order are NACL rules checked?", "a": "In order of rule number, lowest first. The first match wins, and there's a final * rule that denies anything unmatched." },
+    { "p": "network",  "q": "What are VPC Flow Logs, and what don't they show?", "a": "Records of IP traffic (source, destination, ports, bytes, accept or reject). They don't show packet contents, like URLs or payloads." },
+    { "p": "network",  "q": "What is PrivateLink for?", "a": "Reaching a service (AWS's, a partner's or your own) through a private IP inside your VPC, without an internet gateway, NAT or VPC peering." },
+    { "p": "compute",  "q": "What address is the EC2 instance metadata service?", "a": "169.254.169.254 (and fd00:ec2::254 over IPv6). Never let user-supplied URLs reach it." },
+    { "p": "compute",  "q": "What is the IMDSv2 hop limit for?", "a": "The token response has an IP TTL (default 1), so it can't be forwarded beyond the instance, for example to a container behind a bridge network. Containers that genuinely need it get hop limit 2." },
+    { "p": "compute",  "q": "Lambda function URL with AuthType NONE means what?", "a": "Anyone on the internet can invoke the function. Use AWS_IAM, or do your own authentication inside the function." },
+    { "p": "compute",  "q": "How do pods in EKS get AWS permissions safely?", "a": "EKS Pod Identity or IRSA (IAM roles for service accounts), so each pod gets its own role. Block pods from reaching the node's metadata service, or they inherit the node's role." },
+    { "p": "edge",     "q": "Shield Standard vs Shield Advanced?", "a": "Standard: free, automatic protection against common network-layer floods. Advanced: paid, adds the AWS Shield Response Team, layer 7 help and protection against the cost of scaling up during an attack." },
+    { "p": "edge",     "q": "What are the three kinds of API Gateway authorizer?", "a": "IAM (SigV4-signed callers), Cognito or JWT authorizers (token from an identity provider), and Lambda authorizers (your own code decides)." },
+    { "p": "detect",   "q": "CloudTrail event history vs a trail?", "a": "Event history: 90 days of management events, free, per region, can't be exported as is. A trail: delivers events to S3 (and optionally CloudWatch Logs) for as long as you keep them, and can include data events." },
+    { "p": "detect",   "q": "What is CloudTrail log file validation?", "a": "CloudTrail writes signed digest files, so you can prove later that log files weren't changed or deleted. Pair it with a separate log-archive account the attacker can't reach." },
+    { "p": "detect",   "q": "Config vs CloudTrail?", "a": "CloudTrail records who did what (API calls). Config records what each resource looked like over time, and checks it against rules." },
+    { "p": "detect",   "q": "What is Security Hub for?", "a": "One place that collects findings from GuardDuty, Inspector, Macie, Config and others, and checks your accounts against standards like the AWS Foundational Security Best Practices and CIS." },
+    { "p": "org",      "q": "Do SCPs affect service-linked roles?", "a": "No. Service-linked roles are exempt from SCPs (and RCPs), so AWS services keep working." },
+    { "p": "org",      "q": "Which services did RCPs support at launch?", "a": "S3, STS, KMS, SQS and Secrets Manager (November 2024). More, like ECR, have been added since." },
+    { "p": "org",      "q": "What are declarative policies?", "a": "Organization policies that set a service's configuration directly, such as requiring IMDSv2 or blocking public AMI sharing, so the setting holds even when new APIs or features appear." },
+    { "p": "org",      "q": "What does a data perimeter mean in AWS?", "a": "Three checks together: only trusted identities, only accessing trusted resources, only from expected networks. Built from SCPs, RCPs and VPC endpoint policies using aws:PrincipalOrgID, aws:ResourceOrgID and aws:SourceVpc." }
+  ],
+
+  "glossary": [
+    { "t": "Principal",               "d": "Whoever is making the request: an IAM user, a role session, an AWS service or an anonymous caller." },
+    { "t": "ARN",                     "d": "Amazon Resource Name. The full address of anything in AWS, like arn:aws:s3:::my-bucket/report.pdf." },
+    { "t": "STS",                     "d": "Security Token Service. Hands out temporary credentials when you assume a role." },
+    { "t": "Trust policy",            "d": "The policy on a role that says who may assume it." },
+    { "t": "Identity-based policy",   "d": "A policy attached to a user, group or role, saying what it can do." },
+    { "t": "Resource-based policy",   "d": "A policy attached to a resource (bucket, key, queue, function), saying who can use it." },
+    { "t": "SCP",                     "d": "Service control policy. An organization rule that caps what principals in member accounts can do." },
+    { "t": "RCP",                     "d": "Resource control policy. An organization rule that caps what anyone can do to resources in member accounts." },
+    { "t": "Permission boundary",     "d": "A ceiling attached to a user or role. Grants nothing on its own." },
+    { "t": "SigV4",                   "d": "Signature Version 4. How AWS requests are signed with a secret key that never travels." },
+    { "t": "Envelope encryption",     "d": "Encrypting data with a data key, then encrypting that data key with a master key." },
+    { "t": "SSE-KMS",                 "d": "S3 server-side encryption using a KMS key, so reading also needs kms:Decrypt." },
+    { "t": "Block Public Access",     "d": "S3 switches that override any policy or ACL that would make data public." },
+    { "t": "VPC endpoint",            "d": "A private way to reach an AWS service from a VPC without the internet. Gateway (S3, DynamoDB) or interface (PrivateLink)." },
+    { "t": "Security group",          "d": "A stateful, allow-only firewall attached to each network interface." },
+    { "t": "NACL",                    "d": "Network access control list. A stateless firewall at the subnet edge, with numbered allow and deny rules." },
+    { "t": "IMDS",                    "d": "Instance metadata service at 169.254.169.254. Gives an EC2 instance its role credentials. Use v2." },
+    { "t": "Data event",              "d": "A CloudTrail record of a data operation, like an S3 GetObject. Off by default." },
+    { "t": "Confused deputy",         "d": "A trusted service tricked into using its access for someone who shouldn't have it." },
+    { "t": "Data perimeter",          "d": "Guardrails ensuring only trusted identities reach trusted resources from expected networks." }
+  ]
+}

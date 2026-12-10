@@ -2,7 +2,8 @@
 {{ $s := .Params.service }}
 {{ $map := hugo.Data.research.aws_map }}
 {{ $guide := .CurrentSection }}
-{{ $all := sort $guide.Pages "Params.service.order" }}
+{{/* only generated service pages; the section also holds the "learn" page */}}
+{{ $all := sort (where $guide.Pages "Params.service" "!=" nil) "Params.service.order" }}
 
 {{/* where this service sits, and its neighbours in reading order */}}
 {{ $layer := dict }}{{ $layerNo := 0 }}
