@@ -47,7 +47,7 @@
      "short": "IAM",
      "slug": "iam",
      "layer": "foundation",
-     "order": 36
+     "order": 37
     },
     {
      "name": "AWS IAM Identity Center (SSO)",
@@ -151,7 +151,7 @@
      "short": "STS",
      "slug": "sts",
      "layer": "foundation",
-     "order": 37
+     "order": 38
     },
     {
      "name": "AWS Verified Permissions",
@@ -189,6 +189,58 @@
    "category": "Data Protection & Encryption",
    "id": "data",
    "services": [
+    {
+     "name": "Amazon S3 (Security Aspects)",
+     "oneliner": "Object storage, and the most common place cloud data leaks from",
+     "tags": [
+      "Data Protection",
+      "Least Privilege",
+      "Encryption"
+     ],
+     "sections": [
+      {
+       "heading": "what it does",
+       "items": [
+        "Stores objects in buckets. Access is decided by IAM identity policies, the bucket policy, organization guardrails (SCPs and RCPs), VPC endpoint policies and, if SSE-KMS is used, the KMS key policy",
+        "Block Public Access (account and bucket level) overrides any policy or ACL that would make data public. On by default for new buckets since April 2023, along with ACLs disabled (Object Ownership: bucket owner enforced)",
+        "Every new object is encrypted at rest (SSE-S3 by default since January 2023). SSE-KMS adds a separate kms:Decrypt check and an audit trail. SSE-C is disabled by default for new buckets since April 2026",
+        "Encryption in transit is enforced with a bucket policy: Deny when <code>aws:SecureTransport</code> is false. AWS endpoints have required TLS 1.2 or newer since February 2024",
+        "Versioning, MFA Delete, Object Lock (governance or compliance mode) and cross-account replication protect against deletion and ransomware",
+        "Object reads and writes are CloudTrail data events, which are off by default. Server access logs are a best-effort alternative"
+       ]
+      },
+      {
+       "heading": "how I apply it",
+       "items": [
+        "\"Block Public Access at the account level, ACLs disabled, and anything public served through CloudFront with Origin Access Control, so the bucket itself is never public\"",
+        "\"Every bucket policy starts with two denies: plain HTTP (aws:SecureTransport false) and, for internal data, any request not through our VPC endpoint (aws:SourceVpce)\"",
+        "\"Sensitive data uses SSE-KMS with a customer managed key, so reading needs both S3 and KMS permission, and every decrypt is logged\"",
+        "\"CloudTrail data events on for sensitive buckets before an incident, because you can't turn them on retroactively\""
+       ]
+      },
+      {
+       "heading": "q&a",
+       "qa": [
+        {
+         "q": "How do you enforce encryption in transit for S3?",
+         "a": "A bucket policy statement that denies s3:* for Principal * on the bucket and bucket/* when aws:SecureTransport is false. It must be a Deny, because an Allow with a condition can be bypassed by another Allow. A deny on s3:TlsVersion below 1.2 does not block plain HTTP, because an HTTP request has no TLS version. See the <a href=\"../learn/#s3\">full S3 request trace</a>."
+        },
+        {
+         "q": "The bucket policy allows a role, but it still gets AccessDenied. Why?",
+         "a": "Check the ARN (GetObject needs bucket/*), explicit denies in the bucket policy, the KMS key policy for SSE-KMS objects, SCPs, RCPs and permission boundaries, the VPC endpoint policy, and whether the access is cross-account (then both sides must allow)."
+        },
+        {
+         "q": "How do you stop a compromised workload copying data to an attacker's bucket?",
+         "a": "A VPC endpoint policy that only allows buckets in your organization (aws:ResourceOrgID), plus SCPs or RCPs forming a data perimeter, so stolen credentials can't move data to resources you don't own."
+        }
+       ]
+      }
+     ],
+     "short": "S3",
+     "slug": "s3",
+     "layer": "data",
+     "order": 18
+    },
     {
      "name": "AWS KMS (Key Management Service)",
      "oneliner": "Create, manage, and control encryption keys",
@@ -229,7 +281,7 @@
      "short": "KMS",
      "slug": "kms",
      "layer": "data",
-     "order": 18
+     "order": 19
     },
     {
      "name": "AWS Secrets Manager",
@@ -270,7 +322,7 @@
      "short": "Secrets Manager",
      "slug": "secrets-manager",
      "layer": "data",
-     "order": 19
+     "order": 20
     },
     {
      "name": "AWS Certificate Manager (ACM)",
@@ -329,7 +381,7 @@
      "short": "Macie",
      "slug": "macie",
      "layer": "data",
-     "order": 20
+     "order": 21
     },
     {
      "name": "AWS CloudHSM",
@@ -358,7 +410,7 @@
      "short": "CloudHSM",
      "slug": "cloudhsm",
      "layer": "data",
-     "order": 21
+     "order": 22
     }
    ]
   },
@@ -638,7 +690,7 @@
      "short": "GuardDuty",
      "slug": "guardduty",
      "layer": "detect",
-     "order": 29
+     "order": 30
     },
     {
      "name": "AWS CloudTrail",
@@ -680,7 +732,7 @@
      "short": "CloudTrail",
      "slug": "cloudtrail",
      "layer": "detect",
-     "order": 27
+     "order": 28
     },
     {
      "name": "AWS Security Hub",
@@ -712,7 +764,7 @@
      "short": "Security Hub",
      "slug": "security-hub",
      "layer": "detect",
-     "order": 32
+     "order": 33
     },
     {
      "name": "Amazon Detective",
@@ -741,7 +793,7 @@
      "short": "Detective",
      "slug": "detective",
      "layer": "detect",
-     "order": 33
+     "order": 34
     },
     {
      "name": "Amazon CloudWatch",
@@ -771,7 +823,7 @@
      "short": "CloudWatch",
      "slug": "cloudwatch",
      "layer": "detect",
-     "order": 28
+     "order": 29
     },
     {
      "name": "Amazon EventBridge",
@@ -800,7 +852,7 @@
      "short": "EventBridge",
      "slug": "eventbridge",
      "layer": "detect",
-     "order": 34
+     "order": 35
     },
     {
      "name": "Amazon Security Lake",
@@ -829,7 +881,7 @@
      "short": "Security Lake",
      "slug": "security-lake",
      "layer": "detect",
-     "order": 35
+     "order": 36
     }
    ]
   },
@@ -907,7 +959,7 @@
      "short": "Config",
      "slug": "config",
      "layer": "detect",
-     "order": 31
+     "order": 32
     },
     {
      "name": "AWS Systems Manager (SSM)",
@@ -1098,7 +1150,7 @@
      "short": "CodeGuru Reviewer",
      "slug": "codeguru-reviewer",
      "layer": "build",
-     "order": 23
+     "order": 24
     },
     {
      "name": "Amazon CodeWhisperer (now Amazon Q Developer)",
@@ -1127,7 +1179,7 @@
      "short": "Q Developer",
      "slug": "q-developer",
      "layer": "build",
-     "order": 24
+     "order": 25
     }
    ]
   },
@@ -1185,7 +1237,7 @@
      "short": "CodePipeline + CodeBuild",
      "slug": "codepipeline-codebuild",
      "layer": "build",
-     "order": 22
+     "order": 23
     },
     {
      "name": "Amazon ECR (Elastic Container Registry)",
@@ -1217,7 +1269,7 @@
      "short": "ECR",
      "slug": "ecr",
      "layer": "build",
-     "order": 25
+     "order": 26
     },
     {
      "name": "AWS Signer",
@@ -1246,7 +1298,7 @@
      "short": "Signer",
      "slug": "signer",
      "layer": "build",
-     "order": 26
+     "order": 27
     }
    ]
   },
@@ -1304,7 +1356,7 @@
      "short": "Threat Composer",
      "slug": "threat-composer",
      "layer": "foundation",
-     "order": 42
+     "order": 43
     },
     {
      "name": "AWS Well-Architected Framework (Security Pillar)",
@@ -1337,7 +1389,7 @@
      "short": "Well-Architected",
      "slug": "well-architected",
      "layer": "foundation",
-     "order": 43
+     "order": 44
     },
     {
      "name": "Shared Responsibility Model",
@@ -1375,7 +1427,7 @@
      "short": "Shared Responsibility Model",
      "slug": "shared-responsibility-model",
      "layer": "foundation",
-     "order": 44
+     "order": 45
     }
    ]
   },
@@ -1411,7 +1463,7 @@
      "short": "Organizations & SCPs",
      "slug": "organizations-scps",
      "layer": "foundation",
-     "order": 38
+     "order": 39
     },
     {
      "name": "AWS Audit Manager",
@@ -1440,7 +1492,7 @@
      "short": "Audit Manager",
      "slug": "audit-manager",
      "layer": "foundation",
-     "order": 40
+     "order": 41
     },
     {
      "name": "AWS Artifact",
@@ -1467,7 +1519,7 @@
      "short": "Artifact",
      "slug": "artifact",
      "layer": "foundation",
-     "order": 41
+     "order": 42
     },
     {
      "name": "AWS Control Tower",
@@ -1496,7 +1548,7 @@
      "short": "Control Tower",
      "slug": "control-tower",
      "layer": "foundation",
-     "order": 39
+     "order": 40
     }
    ]
   },
@@ -1573,7 +1625,7 @@
      "short": "GuardDuty · EKS/ECS",
      "slug": "guardduty-eks-ecs",
      "layer": "detect",
-     "order": 30
+     "order": 31
     }
    ]
   }

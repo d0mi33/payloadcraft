@@ -54,6 +54,7 @@
   "name": "data",
   "role": "What the attacker is ultimately after: keys, secrets and sensitive records.",
   "services": [
+   "s3",
    "kms",
    "secrets-manager",
    "macie",
