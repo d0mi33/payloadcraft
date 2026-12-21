@@ -1,0 +1,195 @@
+{{ define "main" }}
+{{ $d := index hugo.Data.research .Params.dataset }}
+<article class="post post-wide mg">
+  {{ partial "research-head.html" . }}
+
+  <nav class="mg-route" aria-label="parts of this page">
+    <div class="mg-route-h"><span>scan pipeline</span><span>{{ len $d.route }} parts</span></div>
+    <ol>
+      {{ range $i, $r := $d.route }}
+        <li><a href="#{{ $r.id }}"><span class="n">{{ printf "%02d" (add $i 1) }}</span><span class="t">{{ $r.t }}</span><span class="s">{{ $r.s }}</span></a></li>
+      {{ end }}
+    </ol>
+  </nav>
+
+  {{/* ============================ 01 · the threat ============================ */}}
+  <section class="mg-part" id="threat">
+    <div class="mg-head"><span class="mg-no">01</span><span class="mg-label">the problem</span><h2>What's inside a pickle file</h2></div>
+    <p class="mg-lede">You download a model from a public hub. It scores 94% on ImageNet. The README looks clean. You deploy it. What you didn't know: <b>the pickle file runs arbitrary code the moment you call <code>torch.load()</code></b>.</p>
+
+    <div class="mg-versus">
+      <div>
+        <span class="mg-tag mg-tag-clean">what you see</span>
+        <div class="mg-model-card">
+          <span class="mg-mc-name">{{ $d.surfaces.clean.name }}</span>
+          {{ range $d.surfaces.clean.meta }}<span class="mg-mc-row">{{ . }}</span>{{ end }}
+          <p class="mg-mc-readme">{{ $d.surfaces.clean.readme }}</p>
+        </div>
+      </div>
+      <div>
+        <span class="mg-tag mg-tag-bad">what's inside</span>
+        <div class="mg-payload">
+          <code>{{ $d.surfaces.hidden.line }}</code>
+        </div>
+        <p class="mg-explain">{{ $d.surfaces.hidden.explain }}</p>
+      </div>
+    </div>
+
+    <div class="mg-timeline">
+      <span class="mg-k">the attack timeline</span>
+      <ol>
+        {{ range $i, $step := $d.surfaces.hidden.timeline }}
+          <li class="mg-tl-step{{ if eq $i 3 }} mg-tl-bad{{ end }}">
+            <span class="mg-tl-n">{{ add $i 1 }}</span>
+            <div>
+              <span class="mg-tl-label">{{ $step.label }}</span>
+              <span class="mg-tl-note">{{ $step.note }}</span>
+            </div>
+          </li>
+        {{ end }}
+      </ol>
+    </div>
+  </section>
+
+  {{/* ============================ 02 · the pipeline ============================ */}}
+  <section class="mg-part" id="pipeline">
+    <div class="mg-head"><span class="mg-no">02</span><span class="mg-label">how it works</span><h2>The scan pipeline</h2></div>
+    <p class="mg-lede">ModelGuard runs two jobs in Kubernetes: a file scan and an adversarial test. Both run in sandboxed pods with no egress, no root, and seccomp filtering. Walk through each stage.</p>
+
+    <div class="mg-tabs mg-pipeline">
+      {{ range $i, $s := $d.pipeline }}<input class="mg-radio" type="radio" name="mg-pipe" id="mg-pipe-{{ $i }}" aria-label="{{ $s.t }}"{{ if eq $i 0 }} checked{{ end }}>{{ end }}
+      <div class="mg-tablist-scroll">
+        <div class="mg-tablist mg-stages">
+          {{ range $i, $s := $d.pipeline }}<label for="mg-pipe-{{ $i }}"><span class="mg-sn">{{ printf "%02d" (add $i 1) }}</span><span class="mg-st">{{ $s.t }}</span><span class="mg-ss">{{ $s.status }}</span></label>{{ end }}
+        </div>
+      </div>
+      <div class="mg-panels">
+        {{ range $i, $s := $d.pipeline }}
+          <div class="mg-panel">
+            <div class="mg-p-top"><h3>{{ $s.t }}</h3><div class="mg-chips"><span>{{ $s.k }}</span><span>{{ $s.status }}</span></div></div>
+            <p class="mg-p-what">{{ $s.what }}</p>
+            <p class="mg-p-detail">{{ $s.detail }}</p>
+            <div class="mg-p-nav">
+              {{ if gt $i 0 }}<label class="mg-btn" for="mg-pipe-{{ sub $i 1 }}">&#9666; previous</label>{{ else }}<span></span>{{ end }}
+              {{ if lt (add $i 1) (len $d.pipeline) }}<label class="mg-btn" for="mg-pipe-{{ add $i 1 }}">next stage &#9656;</label>{{ end }}
+            </div>
+          </div>
+        {{ end }}
+      </div>
+    </div>
+  </section>
+
+  {{/* ============================ 03 · the scanners ============================ */}}
+  <section class="mg-part" id="scanners">
+    <div class="mg-head"><span class="mg-no">03</span><span class="mg-label">the tools</span><h2>Four scanners, four angles</h2></div>
+    <p class="mg-lede">Each tool catches what the others miss. A single tool finding a problem is enough to fail the model. Open each scanner to see what it looks for and where it's blind.</p>
+
+    <div class="rs-legend" aria-hidden="true">
+      <span><i class="lg lg-atk"></i>catches</span>
+      <span><i class="lg lg-def"></i>blind spot</span>
+      <span class="rs-legend-fill"></span>
+      <span>{{ len $d.scanners }} SCANNERS &middot; CLICK TO EXPAND</span>
+    </div>
+    <ol class="stages">
+      {{ range $d.scanners }}
+        <li class="stage">
+          <details>
+            <summary>
+              <span class="stage-no">{{ printf "%02d" (int .n) }}</span>
+              <span class="stage-t"><span class="stage-title">{{ .tool }}: {{ .title }}</span><span class="stage-sub">{{ .sub }}</span></span>
+              <span class="stage-x" aria-hidden="true"></span>
+            </summary>
+            <div class="stage-body">
+              <p class="stage-concept">{{ .concept | safeHTML }}</p>
+              <div class="ad-grid">
+                <section class="ad ad-def"><h3 class="ad-h">catches</h3><ul>{{ range .catches }}<li>{{ . }}</li>{{ end }}</ul></section>
+                <section class="ad ad-atk"><h3 class="ad-h">blind spot</h3><ul><li>{{ .miss }}</li></ul></section>
+              </div>
+            </div>
+          </details>
+        </li>
+      {{ end }}
+    </ol>
+  </section>
+
+  {{/* ============================ 04 · the gate ============================ */}}
+  <section class="mg-part" id="gate">
+    <div class="mg-head"><span class="mg-no">04</span><span class="mg-label">enforcement</span><h2>The admission gate</h2></div>
+    <p class="mg-lede">{{ $d.gate.explain }}</p>
+
+    <div class="mg-tabs mg-gate">
+      <input class="mg-radio" type="radio" name="mg-gate" id="mg-gate-pass" aria-label="pass scenario" checked>
+      <input class="mg-radio" type="radio" name="mg-gate" id="mg-gate-fail" aria-label="fail scenario">
+      <div class="mg-tablist mg-gate-switch">
+        <label for="mg-gate-pass">&#10003; pass</label>
+        <label for="mg-gate-fail">&#10007; fail</label>
+      </div>
+      <div class="mg-panels">
+        <div class="mg-panel">
+          <div class="mg-terminal">
+            <div class="mg-term-bar"><span>terminal</span><span class="mg-term-pass">scan passed</span></div>
+            <pre><code>{{ $d.gate.pass.cmd }}
+{{ $d.gate.pass.out }}</code></pre>
+          </div>
+          <p class="mg-gate-note">{{ $d.gate.pass.note }}</p>
+        </div>
+        <div class="mg-panel">
+          <div class="mg-terminal mg-terminal-fail">
+            <div class="mg-term-bar"><span>terminal</span><span class="mg-term-fail-badge">blocked</span></div>
+            <pre><code>{{ $d.gate.fail.cmd }}
+{{ $d.gate.fail.out }}</code></pre>
+          </div>
+          <p class="mg-gate-note">{{ $d.gate.fail.note }}</p>
+        </div>
+      </div>
+    </div>
+
+    <aside class="gotcha"><span class="gotcha-k">fail-open by design</span><p>{{ $d.gate.fail_open }}</p></aside>
+  </section>
+
+  {{/* ============================ 05 · threat model ============================ */}}
+  <section class="mg-part" id="threats">
+    <div class="mg-head"><span class="mg-no">05</span><span class="mg-label">threat model</span><h2>Four attack surfaces</h2></div>
+    <p class="mg-lede">Every finding maps to a MITRE ATLAS technique. Open each surface to see the attacks, what stops them, and the detail people get wrong.</p>
+
+    <div class="rs-legend" aria-hidden="true">
+      <span><i class="lg lg-atk"></i>attack</span>
+      <span><i class="lg lg-def"></i>defense</span>
+      <span><i class="lg lg-note"></i>gotcha</span>
+      <span class="rs-legend-fill"></span>
+      <span>{{ len $d.threats }} SURFACES &middot; CLICK TO EXPAND</span>
+    </div>
+    <ol class="stages">
+      {{ range $d.threats }}
+        <li class="stage">
+          <details>
+            <summary>
+              <span class="stage-no">{{ printf "%02d" (int .n) }}</span>
+              <span class="stage-t"><span class="stage-title">{{ .title }}</span><span class="stage-sub">{{ .sub }} &middot; {{ .atlas }}</span></span>
+              <span class="stage-x" aria-hidden="true"></span>
+            </summary>
+            <div class="stage-body">
+              <p class="stage-concept">{{ .concept | safeHTML }}</p>
+              <div class="ad-grid">
+                <section class="ad ad-atk"><h3 class="ad-h">attacks</h3><ul>{{ range .attacks }}<li><b>{{ .name }}</b>{{ .desc | safeHTML }}</li>{{ end }}</ul></section>
+                <section class="ad ad-def"><h3 class="ad-h">defenses</h3><ul>{{ range .defenses }}<li><b>{{ .name }}</b>{{ .desc | safeHTML }}</li>{{ end }}</ul></section>
+              </div>
+              {{ with .gotcha }}<aside class="gotcha"><span class="gotcha-k">gotcha</span><p>{{ . | safeHTML }}</p></aside>{{ end }}
+            </div>
+          </details>
+        </li>
+      {{ end }}
+    </ol>
+  </section>
+
+  {{/* ========================== numbers ============================ */}}
+  <section class="mg-part" id="numbers">
+    <div class="mg-numbers">
+      {{ range $d.numbers }}<div class="mg-number"><span class="mg-k">{{ .k }}</span><div class="mg-nv">{{ .v }}</div><p>{{ .d }}</p></div>{{ end }}
+    </div>
+    <p class="mg-source">Code, Helm chart, Terraform: <a href="https://github.com/d0mi33/modelguard" rel="noopener">github.com/d0mi33/modelguard</a></p>
+  </section>
+
+  {{ partial "research-foot.html" . }}
+</article>
+{{ end }}

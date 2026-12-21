@@ -1473,3 +1473,130 @@ a.af-pill:hover { border-color: var(--ink); text-decoration: none; }
 .af-node, .af-pill, .af-arrow b { letter-spacing: 0; }
 .af-t { overflow-wrap: anywhere; hyphens: auto; }
 .af-arrow b span { display: block; }
+
+/* ======================================================================
+   ModelGuard · mg- prefix
+   data-driven interactive layout, same patterns as zero-trust (zt-)
+   ====================================================================== */
+.mg-k { display: block; font-size: 9.5px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); }
+.mg b { color: var(--ink); font-weight: 600; }
+
+.mg-route { margin-top: 34px; border: 1px solid var(--line-strong); background: var(--panel); }
+.mg-route-h { display: flex; justify-content: space-between; gap: 10px; padding: 9px 14px; border-bottom: 1px dashed var(--line); font-size: 9.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
+.mg-route ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.mg-route li { border-right: 1px dashed var(--line); border-bottom: 1px dashed var(--line); }
+.mg-route li:last-child { border-right: none; }
+.mg-route li:last-child { border-bottom: none; }
+.mg-route a { display: block; height: 100%; padding: 12px 14px; color: var(--ink); transition: background 0.15s; }
+.mg-route a:hover { background: var(--card); text-decoration: none; }
+.mg-route .n { display: block; margin-bottom: 6px; font-family: var(--serif); font-style: italic; font-size: 22px; line-height: 1; color: var(--accent); }
+.mg-route .t { display: block; font-size: 12px; font-weight: 600; line-height: 1.4; }
+.mg-route .s { display: block; margin-top: 2px; font-size: 11px; line-height: 1.4; color: var(--dim); }
+
+.mg-part { margin-top: clamp(56px, 9vh, 88px); scroll-margin-top: 20px; }
+.mg-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 20px; align-items: end; margin-bottom: 24px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+.mg-no { grid-row: span 2; font-family: var(--serif); font-style: italic; font-weight: 300; font-size: clamp(52px, 8vw, 84px); line-height: 0.8; color: transparent; -webkit-text-stroke: 1px var(--accent); }
+.mg-label { font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); }
+.mg-head h2 { margin: 0; font-family: var(--serif); font-weight: 600; font-size: clamp(26px, 3.6vw, 36px); line-height: 1.1; letter-spacing: -0.015em; text-wrap: balance; }
+.mg h3 { margin: 0 0 8px; font-family: var(--serif); font-weight: 600; font-size: 19px; line-height: 1.25; }
+.mg-lede { max-width: 68ch; margin: 0 0 22px; font-size: 14.5px; line-height: 1.85; color: var(--ink-soft); }
+
+/* 01 · the threat */
+.mg-versus { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line-strong); background: var(--panel); }
+.mg-versus > div { min-width: 0; padding: 18px; }
+.mg-versus > div + div { border-left: 1px dashed var(--line-strong); }
+.mg-tag { display: inline-block; padding: 2px 8px; border: 1px solid currentColor; font-size: 9.5px; letter-spacing: 0.16em; text-transform: uppercase; margin-bottom: 10px; }
+.mg-tag-clean { color: var(--syn-s); }
+.mg-tag-bad { color: var(--accent); }
+
+.mg-model-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); background: var(--paper); }
+.mg-mc-name { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--ink); padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
+.mg-mc-row { font-size: 12px; color: var(--ink-soft); }
+.mg-mc-readme { margin: 6px 0 0; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 11.5px; line-height: 1.65; color: var(--dim); }
+
+.mg-payload { padding: 14px 16px; border: 2px solid var(--accent); background: var(--paper); margin-bottom: 10px; }
+.mg-payload code { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--accent); word-break: break-all; }
+.mg-explain { margin: 0; font-size: 12.5px; line-height: 1.7; color: var(--ink-soft); }
+
+.mg-timeline { margin-top: 22px; padding: 4px 0 4px 18px; border-left: 3px solid var(--accent); }
+.mg-timeline ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.mg-tl-step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px 0; }
+.mg-tl-n { font-family: var(--serif); font-style: italic; font-size: 20px; line-height: 1; color: var(--dim); }
+.mg-tl-bad .mg-tl-n { color: var(--accent); }
+.mg-tl-label { display: block; font-size: 13px; font-weight: 500; }
+.mg-tl-note { display: block; font-size: 11px; color: var(--dim); }
+.mg-tl-bad .mg-tl-label { color: var(--accent); }
+
+/* 02 · pipeline tabs (css radio, same as zt-tabs) */
+.mg-tabs { position: relative; }
+.mg-radio { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.mg-tablist label, .mg-btn { cursor: pointer; }
+.mg-panel { display: none; }
+.mg-tabs:has(.mg-radio:focus-visible) .mg-tablist { outline: 2px dashed var(--accent); outline-offset: 3px; }
+.mg-radio:nth-of-type(1):checked ~ .mg-panels > .mg-panel:nth-child(1),
+.mg-radio:nth-of-type(2):checked ~ .mg-panels > .mg-panel:nth-child(2),
+.mg-radio:nth-of-type(3):checked ~ .mg-panels > .mg-panel:nth-child(3),
+.mg-radio:nth-of-type(4):checked ~ .mg-panels > .mg-panel:nth-child(4) { display: block; }
+
+.mg-pipeline { border: 1px solid var(--ink); background: var(--panel); }
+.mg-tablist-scroll { overflow-x: auto; border-bottom: 1px solid var(--ink); background: var(--card); }
+.mg-stages { display: flex; }
+.mg-stages label { flex: 1; display: flex; flex-direction: column; gap: 3px; padding: 12px 10px 12px 14px; border-right: 1px dashed var(--line-strong); transition: background 0.15s; }
+.mg-stages label:last-child { border-right: none; }
+.mg-stages label:hover { background: var(--panel); }
+.mg-sn { font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+.mg-st { font-size: 13px; font-weight: 600; line-height: 1.3; }
+.mg-ss { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+
+.mg-radio:nth-of-type(1):checked ~ :is(.mg-tablist, .mg-tablist-scroll) label:nth-child(1),
+.mg-radio:nth-of-type(2):checked ~ :is(.mg-tablist, .mg-tablist-scroll) label:nth-child(2),
+.mg-radio:nth-of-type(3):checked ~ :is(.mg-tablist, .mg-tablist-scroll) label:nth-child(3),
+.mg-radio:nth-of-type(4):checked ~ :is(.mg-tablist, .mg-tablist-scroll) label:nth-child(4) { background: var(--paper); color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+
+.mg-panels { min-width: 0; }
+.mg-pipeline .mg-panel { padding: 20px 18px 18px; }
+.mg-p-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; margin-bottom: 8px; }
+.mg-p-top h3 { margin: 0; }
+.mg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mg-chips span { padding: 2px 8px; border: 1px solid var(--line-strong); background: var(--paper); font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); }
+.mg-p-what { max-width: 74ch; margin: 0 0 10px; font-size: 13.5px; line-height: 1.8; color: var(--ink-soft); }
+.mg-p-detail { max-width: 74ch; margin: 0; font-size: 12.5px; line-height: 1.75; color: var(--dim); }
+.mg-p-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; }
+.mg-btn { padding: 6px 12px; border: 1px solid var(--line-strong); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); transition: background 0.15s, border-color 0.15s; }
+.mg-btn:hover { border-color: var(--ink); background: var(--card); }
+
+/* 04 · the gate (pass/fail toggle) */
+.mg-gate { margin-top: 0; }
+.mg-gate-switch { display: inline-flex; border: 1px solid var(--ink); }
+.mg-gate-switch label { padding: 9px 20px; background: var(--panel); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink); transition: background 0.15s; }
+.mg-gate-switch label + label { border-left: 1px solid var(--ink); }
+.mg-gate-switch label:hover { background: var(--card); }
+.mg-gate .mg-radio:nth-of-type(1):checked ~ .mg-tablist label:nth-child(1) { background: var(--syn-s); color: var(--paper); }
+.mg-gate .mg-radio:nth-of-type(2):checked ~ .mg-tablist label:nth-child(2) { background: var(--accent); color: var(--paper); }
+.mg-gate .mg-panel { padding-top: 16px; }
+
+.mg-terminal { border: 1px solid var(--line-strong); background: var(--paper); overflow: hidden; }
+.mg-term-bar { display: flex; justify-content: space-between; align-items: center; padding: 7px 14px; background: var(--card); border-bottom: 1px solid var(--line-strong); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+.mg-term-pass { color: var(--syn-s); font-weight: 600; }
+.mg-term-fail-badge { color: var(--accent); font-weight: 600; }
+.mg-terminal pre { margin: 0; padding: 14px 16px; }
+.mg-terminal code { font-family: var(--mono); font-size: 12.5px; line-height: 1.7; color: var(--ink-soft); }
+.mg-terminal-fail { border-color: var(--accent); }
+.mg-terminal-fail .mg-term-bar { background: color-mix(in srgb, var(--accent) 8%, var(--card)); border-bottom-color: var(--accent); }
+.mg-gate-note { margin: 8px 0 0; font-size: 12px; line-height: 1.65; color: var(--dim); }
+
+/* numbers bar */
+.mg-numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.mg-number { min-width: 0; padding: 14px 16px; border: 1px solid var(--ink); background: var(--paper); }
+.mg-nv { font-family: var(--serif); font-size: 28px; line-height: 1.15; color: var(--accent); }
+.mg-number p { margin: 4px 0 0; font-size: 12px; line-height: 1.65; color: var(--ink-soft); }
+.mg-source { margin-top: 14px; font-size: 12px; color: var(--dim); }
+
+/* responsive */
+@media (max-width: 700px) {
+  .mg-route ol { grid-template-columns: 1fr; }
+  .mg-route li { border-right: none; }
+  .mg-versus { grid-template-columns: 1fr; }
+  .mg-versus > div + div { border-left: none; border-top: 1px dashed var(--line-strong); }
+  .mg-numbers { grid-template-columns: 1fr 1fr; }
+}
