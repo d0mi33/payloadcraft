@@ -35,30 +35,30 @@ body{
 
 /* Scene 1: The hook */
 .s1 .hook{
-  font-size:clamp(1.8rem,4.5vw,3rem);
+  font-size:clamp(2.4rem,6vw,4rem);
   font-weight:300;letter-spacing:-.02em;
   line-height:1.3;text-align:center;
-  max-width:700px;padding:0 2rem;
+  max-width:800px;padding:0 2rem;
 }
 .s1 .hook strong{font-weight:700}
 .s1 .sub{
-  font-family:var(--mono);font-size:1.1rem;
-  color:var(--dim);margin-top:1.8rem;
+  font-family:var(--mono);font-size:1.4rem;
+  color:var(--dim);margin-top:2rem;
   letter-spacing:.03em;
 }
 
 /* Scene 2: The payload */
 .s2{padding:0 3rem}
 .s2 .label{
-  font-family:var(--mono);font-size:.95rem;
+  font-family:var(--mono);font-size:1.2rem;
   color:var(--red);text-align:center;
   letter-spacing:.15em;text-transform:uppercase;
   margin-bottom:2.5rem;
 }
 .s2 .payload{
-  font-family:var(--mono);font-size:clamp(.9rem,1.8vw,1.1rem);
+  font-family:var(--mono);font-size:clamp(1rem,2.2vw,1.35rem);
   line-height:2;text-align:left;
-  max-width:540px;margin:0 auto;
+  max-width:620px;margin:0 auto;
   opacity:0;transform:translateY(8px);
   transition:all .4s ease;
 }
@@ -67,20 +67,20 @@ body{
 .s2 .payload .r{color:var(--red)}
 .s2 .payload .s{color:#d4a053}
 .s2 .explain{
-  font-size:1.15rem;font-style:italic;
+  font-size:1.4rem;font-style:italic;
   color:var(--dim);text-align:center;
   margin-top:2.5rem;opacity:0;transition:opacity .4s ease;
 }
 
 /* Scene 3: Blocked */
 .s3 .word{
-  font-size:clamp(3.5rem,9vw,7rem);
+  font-size:clamp(4.5rem,12vw,9rem);
   font-weight:700;letter-spacing:-.03em;
   line-height:1;text-align:center;
   color:var(--red);
 }
 .s3 .sub{
-  font-family:var(--mono);font-size:1rem;
+  font-family:var(--mono);font-size:1.3rem;
   color:var(--dim);margin-top:2rem;
   text-align:center;letter-spacing:.02em;
 }
@@ -88,9 +88,9 @@ body{
 /* Scene 4: The log */
 .s4{padding:0 2.5rem}
 .s4 .denied{
-  font-family:var(--mono);font-size:clamp(.85rem,1.6vw,1.05rem);
+  font-family:var(--mono);font-size:clamp(1rem,2vw,1.3rem);
   line-height:2.2;text-align:left;
-  max-width:620px;margin:0 auto;
+  max-width:720px;margin:0 auto;
 }
 .s4 .denied .ln{
   opacity:0;transform:translateX(-6px);
@@ -103,18 +103,18 @@ body{
 
 /* Scene 5: End card */
 .s5 .mark{
-  font-size:clamp(2.2rem,5.5vw,4rem);
+  font-size:clamp(3rem,7vw,5.5rem);
   font-weight:500;letter-spacing:-.02em;
   text-align:center;line-height:1.2;
 }
 .s5 .mark em{font-style:italic;font-weight:300}
 .s5 .tag{
-  font-family:var(--mono);font-size:.95rem;
-  color:var(--dim);margin-top:1.8rem;
+  font-family:var(--mono);font-size:1.2rem;
+  color:var(--dim);margin-top:2rem;
   text-align:center;letter-spacing:.05em;
 }
 .s5 .link{
-  font-family:var(--mono);font-size:.9rem;
+  font-family:var(--mono);font-size:1.1rem;
   color:var(--fg);margin-top:2.5rem;
   text-align:center;opacity:.6;
 }
@@ -226,37 +226,37 @@ async function run() {
   document.querySelectorAll('.ln').forEach(l => l.classList.remove('show'));
   progress(0);
 
-  // Scene 1: The hook (3s)
+  // Scene 1: The hook (4.5s)
   show('s1');
-  await wait(3000);
+  await wait(4500);
   progress(18);
 
-  // Scene 2: The payload (4.5s)
+  // Scene 2: The payload (6s)
   show('s2');
-  await wait(600);
+  await wait(800);
   document.getElementById('payload').classList.add('show');
-  await wait(2000);
+  await wait(2500);
   document.getElementById('explain').style.opacity = '1';
-  await wait(1900);
+  await wait(2700);
   progress(45);
 
-  // Scene 3: Blocked (2.5s)
+  // Scene 3: Blocked (3.5s)
   show('s3');
-  await wait(2500);
+  await wait(3500);
   progress(60);
 
-  // Scene 4: The log (4s)
+  // Scene 4: The log (6s)
   show('s4');
-  await wait(300);
-  await revealLines(document.getElementById('denied'), 300);
-  await wait(1200);
+  await wait(400);
+  await revealLines(document.getElementById('denied'), 450);
+  await wait(1800);
   progress(85);
 
-  // Scene 5: End card (3s)
+  // Scene 5: End card (4s)
   show('s5');
-  await wait(400);
+  await wait(500);
   progress(100);
-  await wait(2600);
+  await wait(3500);
 
   document.getElementById('replayBtn').classList.add('show');
   running = false;
