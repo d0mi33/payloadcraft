@@ -231,25 +231,25 @@ async function run() {
   await wait(4500);
   progress(18);
 
-  // Scene 2: The payload (6s)
+  // Scene 2: The payload (9s)
   show('s2');
   await wait(800);
   document.getElementById('payload').classList.add('show');
-  await wait(2500);
+  await wait(3500);
   document.getElementById('explain').style.opacity = '1';
-  await wait(2700);
+  await wait(4700);
   progress(45);
 
-  // Scene 3: Blocked (3.5s)
+  // Scene 3: Blocked (6.5s)
   show('s3');
-  await wait(3500);
+  await wait(6500);
   progress(60);
 
-  // Scene 4: The log (6s)
+  // Scene 4: The log (9s)
   show('s4');
   await wait(400);
   await revealLines(document.getElementById('denied'), 450);
-  await wait(1800);
+  await wait(4800);
   progress(85);
 
   // Scene 5: End card (4s)
