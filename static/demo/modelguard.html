@@ -42,23 +42,23 @@ body{
 }
 .s1 .hook strong{font-weight:700}
 .s1 .sub{
-  font-family:var(--mono);font-size:.75rem;
-  color:var(--dim);margin-top:1.5rem;
+  font-family:var(--mono);font-size:1.1rem;
+  color:var(--dim);margin-top:1.8rem;
   letter-spacing:.03em;
 }
 
 /* Scene 2: The payload */
 .s2{padding:0 3rem}
 .s2 .label{
-  font-family:var(--mono);font-size:.7rem;
+  font-family:var(--mono);font-size:.95rem;
   color:var(--red);text-align:center;
   letter-spacing:.15em;text-transform:uppercase;
-  margin-bottom:2rem;
+  margin-bottom:2.5rem;
 }
 .s2 .payload{
-  font-family:var(--mono);font-size:clamp(.7rem,1.4vw,.85rem);
+  font-family:var(--mono);font-size:clamp(.9rem,1.8vw,1.1rem);
   line-height:2;text-align:left;
-  max-width:480px;margin:0 auto;
+  max-width:540px;margin:0 auto;
   opacity:0;transform:translateY(8px);
   transition:all .4s ease;
 }
@@ -67,9 +67,9 @@ body{
 .s2 .payload .r{color:var(--red)}
 .s2 .payload .s{color:#d4a053}
 .s2 .explain{
-  font-size:.95rem;font-style:italic;
+  font-size:1.15rem;font-style:italic;
   color:var(--dim);text-align:center;
-  margin-top:2rem;opacity:0;transition:opacity .4s ease;
+  margin-top:2.5rem;opacity:0;transition:opacity .4s ease;
 }
 
 /* Scene 3: Blocked */
@@ -80,17 +80,17 @@ body{
   color:var(--red);
 }
 .s3 .sub{
-  font-family:var(--mono);font-size:.75rem;
-  color:var(--dim);margin-top:1.5rem;
+  font-family:var(--mono);font-size:1rem;
+  color:var(--dim);margin-top:2rem;
   text-align:center;letter-spacing:.02em;
 }
 
 /* Scene 4: The log */
 .s4{padding:0 2.5rem}
 .s4 .denied{
-  font-family:var(--mono);font-size:clamp(.7rem,1.3vw,.85rem);
-  line-height:2;text-align:left;
-  max-width:560px;margin:0 auto;
+  font-family:var(--mono);font-size:clamp(.85rem,1.6vw,1.05rem);
+  line-height:2.2;text-align:left;
+  max-width:620px;margin:0 auto;
 }
 .s4 .denied .ln{
   opacity:0;transform:translateX(-6px);
@@ -109,12 +109,12 @@ body{
 }
 .s5 .mark em{font-style:italic;font-weight:300}
 .s5 .tag{
-  font-family:var(--mono);font-size:.7rem;
-  color:var(--dim);margin-top:1.5rem;
+  font-family:var(--mono);font-size:.95rem;
+  color:var(--dim);margin-top:1.8rem;
   text-align:center;letter-spacing:.05em;
 }
 .s5 .link{
-  font-family:var(--mono);font-size:.75rem;
+  font-family:var(--mono);font-size:.9rem;
   color:var(--fg);margin-top:2.5rem;
   text-align:center;opacity:.6;
 }
@@ -226,37 +226,37 @@ async function run() {
   document.querySelectorAll('.ln').forEach(l => l.classList.remove('show'));
   progress(0);
 
-  // Scene 1: The hook (2s)
+  // Scene 1: The hook (3s)
   show('s1');
-  await wait(2000);
-  progress(20);
+  await wait(3000);
+  progress(18);
 
-  // Scene 2: The payload (3s)
+  // Scene 2: The payload (4.5s)
   show('s2');
-  await wait(400);
+  await wait(600);
   document.getElementById('payload').classList.add('show');
-  await wait(1200);
+  await wait(2000);
   document.getElementById('explain').style.opacity = '1';
-  await wait(1400);
+  await wait(1900);
   progress(45);
 
-  // Scene 3: Blocked (1.5s)
+  // Scene 3: Blocked (2.5s)
   show('s3');
-  await wait(1500);
+  await wait(2500);
   progress(60);
 
-  // Scene 4: The log (3s)
+  // Scene 4: The log (4s)
   show('s4');
-  await wait(200);
-  await revealLines(document.getElementById('denied'), 200);
-  await wait(800);
+  await wait(300);
+  await revealLines(document.getElementById('denied'), 300);
+  await wait(1200);
   progress(85);
 
-  // Scene 5: End card (2s)
+  // Scene 5: End card (3s)
   show('s5');
-  await wait(300);
+  await wait(400);
   progress(100);
-  await wait(1700);
+  await wait(2600);
 
   document.getElementById('replayBtn').classList.add('show');
   running = false;
