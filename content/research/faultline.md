@@ -12,6 +12,8 @@ An AI agent is an app that lets a model decide which code runs. So I treated one
 
 **Faultline** is the harness. Code, scenarios and raw results: [github.com/d0mi33/faultline](https://github.com/d0mi33/faultline).
 
+<img src="/payloadcraft/demo/faultline-demo.gif" alt="Faultline demo" style="width:100%;border-radius:4px;margin:1.5rem 0">
+
 {{< fl-diagram >}}
 
 ## Results
