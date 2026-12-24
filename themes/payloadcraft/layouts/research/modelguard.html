@@ -17,7 +17,7 @@
   {{/* ============================ 01 · the threat ============================ */}}
   <section class="mg-part" id="threat">
     <div class="mg-head"><span class="mg-no">01</span><span class="mg-label">the problem</span><h2>What's inside a pickle file</h2></div>
-    <p class="mg-lede">You download a model from a public hub. It scores 94% on ImageNet. The README looks clean. You deploy it. What you didn't know: <b>the pickle file runs arbitrary code the moment you call <code>torch.load()</code></b>.</p>
+    <p class="mg-lede">You download a model from a public hub. The numbers look good, the README looks clean, you deploy it. What you didn't know is that <b>the file carries code, and it runs the moment something unpickles it</b>.</p>
 
     <div class="mg-versus">
       <div>
@@ -56,7 +56,7 @@
   {{/* ============================ 02 · the pipeline ============================ */}}
   <section class="mg-part" id="pipeline">
     <div class="mg-head"><span class="mg-no">02</span><span class="mg-label">how it works</span><h2>The scan pipeline</h2></div>
-    <p class="mg-lede">ModelGuard runs two jobs in Kubernetes: a file scan and an adversarial test. Both run in sandboxed pods with no egress, no root, and seccomp filtering. Walk through each stage.</p>
+    <p class="mg-lede">ModelGuard runs two jobs in Kubernetes: a file scan and an adversarial test. Both run in locked down pods with no network, no root and no access to the cluster. Walk through each stage.</p>
 
     <div class="mg-tabs mg-pipeline">
       {{ range $i, $s := $d.pipeline }}<input class="mg-radio" type="radio" name="mg-pipe" id="mg-pipe-{{ $i }}" aria-label="{{ $s.t }}"{{ if eq $i 0 }} checked{{ end }}>{{ end }}
@@ -84,7 +84,7 @@
   {{/* ============================ 03 · the scanners ============================ */}}
   <section class="mg-part" id="scanners">
     <div class="mg-head"><span class="mg-no">03</span><span class="mg-label">the tools</span><h2>Four scanners, four angles</h2></div>
-    <p class="mg-lede">Each tool catches what the others miss. A single tool finding a problem is enough to fail the model. Open each scanner to see what it looks for and where it's blind.</p>
+    <p class="mg-lede">No single one is enough. <a href="https://arxiv.org/abs/2611.08745" rel="noopener">A paper from November 2026</a> tried these four on 41 malicious models from Hugging Face, and they caught between 29% and 93%. Here one hit is enough to fail the model. Open each scanner to see what it looks for and where it's blind.</p>
 
     <div class="rs-legend" aria-hidden="true">
       <span><i class="lg lg-atk"></i>catches</span>
@@ -146,7 +146,7 @@
       </div>
     </div>
 
-    <aside class="gotcha"><span class="gotcha-k">fail-open by design</span><p>{{ $d.gate.fail_open }}</p></aside>
+    <aside class="gotcha"><span class="gotcha-k">closed when in doubt</span><p>{{ $d.gate.when_down }}</p></aside>
   </section>
 
   {{/* ============================ 05 · threat model ============================ */}}
