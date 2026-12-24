@@ -1572,7 +1572,8 @@ a.af-pill:hover { border-color: var(--ink); text-decoration: none; }
 .mg-gate-switch label + label { border-left: 1px solid var(--ink); }
 .mg-gate-switch label:hover { background: var(--card); }
 .mg-gate .mg-radio:nth-of-type(1):checked ~ .mg-tablist label:nth-child(1) { background: var(--syn-s); color: var(--paper); }
-.mg-gate .mg-radio:nth-of-type(2):checked ~ .mg-tablist label:nth-child(2) { background: var(--accent); color: var(--paper); }
+.mg-gate .mg-radio:nth-of-type(2):checked ~ .mg-tablist label:nth-child(2),
+.mg-gate .mg-radio:nth-of-type(3):checked ~ .mg-tablist label:nth-child(3) { background: var(--accent); color: var(--paper); }
 .mg-gate .mg-panel { padding-top: 16px; }
 
 .mg-terminal { border: 1px solid var(--line-strong); background: var(--paper); overflow: hidden; }

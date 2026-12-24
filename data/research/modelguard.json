@@ -8,7 +8,7 @@
   {
    "id": "pipeline",
    "t": "The pipeline",
-   "s": "scan · test · report"
+   "s": "scan · attack · report"
   },
   {
    "id": "scanners",
@@ -65,7 +65,7 @@
    "t": "Upload",
    "k": "step 1",
    "status": "queued",
-   "what": "You send the model file to the ModelGuard API. It stores the file and starts a Kubernetes job for each check.",
+   "what": "You send the model file to the ModelGuard API. It takes the file's SHA-256, stores it and starts a Kubernetes job for each check.",
    "detail": "Works with pickle, PyTorch, safetensors, ONNX and more, up to 500 MB. Every scan gets an id, and a job only sees that one upload."
   },
   {
@@ -73,21 +73,21 @@
    "k": "step 2",
    "status": "scanning",
    "what": "Four open source scanners read the file without loading it and look for code that would run.",
-   "detail": "picklescan, ModelScan, Fickling and ModelAudit. One of them saying malicious is enough to fail the model. If one crashes or can't read the file to the end, the verdict is INCOMPLETE, never PASS."
+   "detail": "picklescan, ModelScan, Fickling and ModelAudit. If one of them finds a dangerous call, the model fails. If one crashes or can't read the file to the end, the verdict is INCOMPLETE, never PASS. And when one cries wolf over something every training script produces, ModelGuard overrules it and the report says so."
   },
   {
    "t": "Adversarial test",
    "k": "step 3",
    "status": "testing",
    "what": "If you send test data along, a second job attacks the model with white-box evasion, black-box evasion and membership inference.",
-   "detail": "Evasion counts how many detected samples slip past after a small nudge. Membership inference checks if training records stand out. For now this part only knows one small network for tabular data."
+   "detail": "Evasion counts how many samples the model got right end up wrong after a small nudge. Membership inference checks if training records stand out. Works on any classifier saved with torch.export.save, from a small table to images."
   },
   {
    "t": "Report",
    "k": "step 4",
    "status": "complete",
    "what": "Everything ends in one verdict, PASS, WARN, FAIL or INCOMPLETE, and every finding has a MITRE ATLAS technique.",
-   "detail": "A scanner hit is a FAIL, and so is a model that lets more than half of the nudged samples through. The report also has the SHA-256 of the file, so you can compare it with what you deploy."
+   "detail": "A dangerous call is a FAIL, and so is an attack that goes over a limit you set. The verdict belongs to the SHA-256 of the file, and that hash is what the gate checks later."
   }
  ],
  "scanners": [
@@ -115,7 +115,7 @@
     "Keras Lambda layers that carry Python code",
     "TensorFlow ops that read or write files"
    ],
-   "miss": "In my tests it called an old-format PyTorch trap clean. Two of the others caught it, which is the whole reason to run more than one."
+   "miss": "In my tests it called an old-format PyTorch trap clean. The other three caught it, which is the whole reason to run more than one."
   },
   {
    "n": 3,
@@ -128,7 +128,7 @@
     "eval and exec chains",
     "Imports that don't belong in a model file"
    ],
-   "miss": "It calls every ordinary PyTorch checkpoint likely unsafe. That answer only counts as unsure here, a clear malicious verdict is what fails the model."
+   "miss": "It calls every ordinary PyTorch checkpoint likely unsafe, so that answer counts for nothing here. And when it says malicious all alone, that is a warning."
   },
   {
    "n": 4,
@@ -141,21 +141,26 @@
     "ONNX and safetensors, which the other three don't read",
     "Damaged files, so they never count as clean"
    ],
-   "miss": "A backdoor trained into the weights. The file is clean, the behaviour isn't, and nothing in this pipeline looks for that."
+   "miss": "It would rather turn a good file away than let a bad one in. In the test set it is the best single scanner with 39 of 40 traps, and it stumbles over 6 of 40 ordinary files."
   }
  ],
  "gate": {
-  "explain": "A small Go webhook sits between kubectl and the cluster. When a pod carries a modelguard.io/scan-id annotation, it asks ModelGuard how that scan went. PASS and WARN get in. A failed, unfinished or unknown scan keeps the pod out.",
-  "when_down": "If ModelGuard is down, pods that name a scan are refused until it's back. That is safe to do because every other pod skips the webhook completely, so a broken scanner can't take the cluster with it.",
+  "explain": "A small Go webhook sits between kubectl and the cluster. A pod says which scan it relies on and where its model is. If that scan failed, never finished or never existed, the pod is refused. If it was good, the webhook adds one more step to the pod, which hashes the model file right before the app starts. A different file, and the app never comes up.",
+  "when_down": "If ModelGuard is down, pods that name a scan are refused until it's back. That is safe to do because pods without a model skip the webhook completely, so a broken scanner can't take the cluster with it.",
   "pass": {
    "cmd": "$ kubectl apply -f pod.yaml",
    "out": "pod/model created",
-   "note": "Scan verdict PASS. The file was read to the end and nothing came up."
+   "note": "Scan verdict PASS, and the file in the pod is the one that was scanned."
   },
   "fail": {
    "cmd": "$ kubectl apply -f pod.yaml",
    "out": "Error from server: error when creating \"pod.yaml\":\nadmission webhook \"scan.modelguard.io\" denied the request:\nscan 0a5a3e83217a: FAIL, called malicious by picklescan,\nmodelscan, fickling, modelaudit (posix.system)",
    "note": "Output from a test cluster. With a Deployment, the Deployment itself is accepted and its pods are refused, so look at the events."
+  },
+  "swap": {
+   "cmd": "$ kubectl logs swapped -c modelguard-verify",
+   "out": "/models/trap.pt is not the file that was scanned\nscanned 18c39b371780a425...\nfound   f55535fda4d824f3...",
+   "note": "This pod named a good scan and brought another file. The check hashes what the app is about to open, so the app never started. Output from the same test cluster, hashes cut short."
   }
  },
  "threats": [
@@ -182,7 +187,7 @@
    "defenses": [
     {
      "name": "Four scanners",
-     "desc": "One hit is enough to fail the model."
+     "desc": "One dangerous call is enough to fail the model."
     },
     {
      "name": "No silent passes",
@@ -200,7 +205,7 @@
    "title": "Adversarial evasion",
    "sub": "small nudges that flip the answer",
    "atlas": "AML.T0015",
-   "concept": "Someone changes an input a little and the model changes its mind. ModelGuard takes samples the model detects correctly and tries to push them past it, once with full access to the weights and once seeing only the scores.",
+   "concept": "Someone changes an input a little and the model changes its mind. ModelGuard takes samples the model gets right and tries to push them past it, once with full access to the weights and once seeing only the scores.",
    "attacks": [
     {
      "name": "White-box (PGD)",
@@ -214,7 +219,7 @@
    "defenses": [
     {
      "name": "Evasion rate",
-     "desc": "The share of detected samples that slip past. Above 10% is a warning, above 50% a fail."
+     "desc": "The share of samples that flip. You set the limit, because what is too much depends on the model."
     },
     {
      "name": "Realistic limits",
@@ -238,7 +243,7 @@
    "defenses": [
     {
      "name": "Leak test",
-     "desc": "Reports the AUC, and how many training records can be picked out at 1% false positives. Above 5% is a warning."
+     "desc": "Reports the AUC, and how many training records can be picked out at 1% false positives. You decide how many are too many."
     }
    ],
    "gotcha": "An AUC of 0.5 means guessing. The second number matters more, because an attack that is sure about a few people is already a problem."
@@ -246,45 +251,53 @@
   {
    "n": 4,
    "title": "Skipping the check",
-   "sub": "a pod that never mentions the scan",
+   "sub": "a good scan on a bad file, or no scan at all",
    "atlas": "AML.T0011",
-   "concept": "The webhook only looks at pods that carry the annotation, and it sees the scan id, not the file the pod ends up loading.",
+   "concept": "The easiest way past a scanner is to not need one. Point the pod at somebody else's good scan, swap the file afterwards, or just say nothing.",
    "attacks": [
-    {
-     "name": "No annotation",
-     "desc": "The pod isn't checked at all."
-    },
     {
      "name": "Borrowed id",
      "desc": "A pod points at a good scan and loads a different file."
+    },
+    {
+     "name": "No annotation",
+     "desc": "The pod never mentions a model."
+    },
+    {
+     "name": "Typo",
+     "desc": "One wrong letter in the annotation, and nobody notices it was never checked."
     }
    ],
    "defenses": [
     {
-     "name": "Require it",
-     "desc": "Enforce the annotation with a policy engine like Kyverno or Gatekeeper."
+     "name": "Hash in the pod",
+     "desc": "The file gets hashed in the app's own image with the app's own mounts, right before the app starts."
     },
     {
-     "name": "Compare hashes",
-     "desc": "The report has the SHA-256 of what was scanned. Check it where the model gets loaded."
+     "name": "Guarded namespaces",
+     "desc": "Label a namespace <code>modelguard.io/guard=true</code> and every pod in it has to name a scan."
+    },
+    {
+     "name": "Strict annotations",
+     "desc": "Anything that starts with <code>modelguard.io/</code> has to be complete, or the pod is refused."
     }
    ],
-   "gotcha": "This is the weakest spot of the whole setup, so know it before you rely on it."
+   "gotcha": "The hash is checked once, before the start. Mount models read-only, or someone can still change the file under a running app."
   }
  ],
  "numbers": [
   {
-   "v": "4",
-   "k": "file scanners",
-   "d": "one saying malicious is enough"
+   "v": "40/40",
+   "k": "traps caught",
+   "d": "in the test set that comes with the repo, the best single scanner gets 39"
   },
   {
-   "v": "3",
-   "k": "attacks",
-   "d": "white-box, black-box, membership"
+   "v": "1/40",
+   "k": "false alarms",
+   "d": "ordinary files turned away, the single scanners sit between 4 and 6"
   },
   {
-   "v": "11 s",
+   "v": "7 s",
    "k": "file scan",
    "d": "a 464 MB checkpoint, all four scanners, one CPU"
   },

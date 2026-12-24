@@ -56,7 +56,7 @@
   {{/* ============================ 02 · the pipeline ============================ */}}
   <section class="mg-part" id="pipeline">
     <div class="mg-head"><span class="mg-no">02</span><span class="mg-label">how it works</span><h2>The scan pipeline</h2></div>
-    <p class="mg-lede">ModelGuard runs two jobs in Kubernetes: a file scan and an adversarial test. Both run in locked down pods with no network, no root and no access to the cluster. Walk through each stage.</p>
+    <p class="mg-lede">ModelGuard runs two jobs in Kubernetes, a file scan and an adversarial test. Both run in locked down pods with no network, no root and no access to the cluster. Walk through each stage.</p>
 
     <div class="mg-tabs mg-pipeline">
       {{ range $i, $s := $d.pipeline }}<input class="mg-radio" type="radio" name="mg-pipe" id="mg-pipe-{{ $i }}" aria-label="{{ $s.t }}"{{ if eq $i 0 }} checked{{ end }}>{{ end }}
@@ -84,7 +84,7 @@
   {{/* ============================ 03 · the scanners ============================ */}}
   <section class="mg-part" id="scanners">
     <div class="mg-head"><span class="mg-no">03</span><span class="mg-label">the tools</span><h2>Four scanners, four angles</h2></div>
-    <p class="mg-lede">No single one is enough. <a href="https://arxiv.org/abs/2611.08745" rel="noopener">A paper from November 2026</a> tried these four on 41 malicious models from Hugging Face, and they caught between 29% and 93%. Here one hit is enough to fail the model. Open each scanner to see what it looks for and where it's blind.</p>
+    <p class="mg-lede">No single one is enough. <a href="https://arxiv.org/abs/2611.08745" rel="noopener">A paper from November 2026</a> tried these four on 41 malicious models from Hugging Face, and they caught between 29% and 93%. Here all four read every file, and one dangerous call is enough to fail the model. Open each scanner to see what it looks for and where it's blind.</p>
 
     <div class="rs-legend" aria-hidden="true">
       <span><i class="lg lg-atk"></i>catches</span>
@@ -122,9 +122,11 @@
     <div class="mg-tabs mg-gate">
       <input class="mg-radio" type="radio" name="mg-gate" id="mg-gate-pass" aria-label="pass scenario" checked>
       <input class="mg-radio" type="radio" name="mg-gate" id="mg-gate-fail" aria-label="fail scenario">
+      <input class="mg-radio" type="radio" name="mg-gate" id="mg-gate-swap" aria-label="swapped file scenario">
       <div class="mg-tablist mg-gate-switch">
         <label for="mg-gate-pass">&#10003; pass</label>
         <label for="mg-gate-fail">&#10007; fail</label>
+        <label for="mg-gate-swap">&#8644; swapped</label>
       </div>
       <div class="mg-panels">
         <div class="mg-panel">
@@ -142,6 +144,14 @@
 {{ $d.gate.fail.out }}</code></pre>
           </div>
           <p class="mg-gate-note">{{ $d.gate.fail.note }}</p>
+        </div>
+        <div class="mg-panel">
+          <div class="mg-terminal mg-terminal-fail">
+            <div class="mg-term-bar"><span>terminal</span><span class="mg-term-fail-badge">never started</span></div>
+            <pre><code>{{ $d.gate.swap.cmd }}
+{{ $d.gate.swap.out }}</code></pre>
+          </div>
+          <p class="mg-gate-note">{{ $d.gate.swap.note }}</p>
         </div>
       </div>
     </div>
