@@ -97,6 +97,7 @@ body{
   transition:all .3s ease;
 }
 .s4 .denied .ln.show{opacity:1;transform:translateX(0)}
+.s4 .denied .ln.cut{white-space:pre;overflow:hidden;-webkit-mask-image:linear-gradient(to right,#000 88%,transparent);mask-image:linear-gradient(to right,#000 88%,transparent)}
 .s4 .denied .p{color:var(--dim)}
 .s4 .denied .r{color:var(--red)}
 .s4 .denied .g{color:#5a8a5a}
@@ -171,16 +172,17 @@ body{
 
 <div class="stage s4" id="s4">
   <div class="denied" id="denied">
-    <div class="ln"><span class="p">$</span> ./scripts/local-scan.sh model.pkl</div>
-    <div class="ln">picklescan&nbsp;&nbsp;<span class="r">malicious</span></div>
-    <div class="ln">modelscan&nbsp;&nbsp;&nbsp;<span class="r">malicious</span></div>
-    <div class="ln">fickling&nbsp;&nbsp;&nbsp;&nbsp;<span class="r">malicious</span></div>
-    <div class="ln">modelaudit&nbsp;&nbsp;<span class="r">malicious</span></div>
+    <div class="ln"><span class="p">$</span> ./scripts/scan.sh model.pkl</div>
+    <div class="ln cut"><span class="p">|</span> Scan    <span class="p">|</span> `45e63119a2ec`                                                     <span class="p">|</span></div>
+    <div class="ln cut"><span class="p">|</span> picklescan <span class="p">|</span> <span class="r">malicious</span> <span class="p">|</span> <span class="p">`posix.system`                                                <span class="p">|</span></span></div>
+    <div class="ln cut"><span class="p">|</span> modelscan  <span class="p">|</span> <span class="r">malicious</span> <span class="p">|</span> <span class="p">`posix.system`                                                <span class="p">|</span></span></div>
+    <div class="ln cut"><span class="p">|</span> fickling   <span class="p">|</span> <span class="r">malicious</span> <span class="p">|</span> <span class="p">`system(...)`                                                 <span class="p">|</span></span></div>
+    <div class="ln cut"><span class="p">|</span> modelaudit <span class="p">|</span> <span class="r">malicious</span> <span class="p">|</span> <span class="p">`Found REDUCE opcode invoking dangerous global: posix.system` <span class="p">|</span></span></div>
     <div class="ln">&nbsp;</div>
     <div class="ln"><span class="p">$</span> kubectl apply -f pod.yaml</div>
     <div class="ln"><span class="r">Error from server:</span> error when creating "pod.yaml":</div>
     <div class="ln">admission webhook "scan.modelguard.io" <span class="r">denied the request:</span></div>
-    <div class="ln">scan 0a5a3e83217a: <span class="r">FAIL</span>, called malicious by picklescan,</div>
+    <div class="ln">scan 45e63119a2ec: <span class="r">FAIL</span>, called malicious by picklescan,</div>
     <div class="ln">modelscan, fickling, modelaudit (posix.system)</div>
   </div>
 </div>
